@@ -170,31 +170,33 @@ function computeSelfServeCost(poll) {
   // excluded (fully or partially, per the confirmed no-show count) from
   // every other cost line.
   const otherWeight = (a) => Math.max(0, a.weight - (noShows[a.nameKey] || 0));
-  const otherTotalWeight = attendees.reduce((s, a) => s + otherWeight(a), 0);
   const total = costs.reduce((s, c) => s + (c.amount || 0), 0);
-  // Court fee: everyone keeps full weight (self + all guests), so "+N" reflects
-  // every extra person they brought.
-  const names = attendees.map((a) => {
-    const isAbsent = a.weight === a.extra && a.extra > 0;
-    let n = a.extra > 0 ? `${a.name} +${a.extra}` : a.name;
-    return { text: n, absent: isAbsent, name: a.name, extra: a.extra };
-  });
-  // Other costs: no-shows drop out, so a member's remaining guests are their
-  // weight minus their own seat (otherWeight - 1) after subtracting no-shows.
-  const otherNames = attendees
-    .filter((a) => otherWeight(a) > 0)
-    .map((a) => {
-      const isAbsent = a.weight === a.extra && a.extra > 0;
-      const g = otherWeight(a) - (isAbsent ? 0 : 1);
-      let n = g > 0 ? `${a.name} +${g}` : a.name;
-      return { text: n, absent: isAbsent, name: a.name, extra: a.extra };
-    });
-  const costLines = costs.map((c) => {
+  // Per-cost exemption (set on the Manage page, e.g. Trung added to "Tiền
+  // nước") drops a member's weight to 0 for that ONE cost line only — it
+  // doesn't touch their weight on any other cost, or their court-fee share.
+  const isExemptFrom = (a, c) =>
+    Array.isArray(c.exempt) && c.exempt.includes(a.nameKey);
+  const weightFor = (a, c) => {
+    const base = isCourtFeeCost(c.name) ? a.weight : otherWeight(a);
+    return isExemptFrom(a, c) ? 0 : base;
+  };
+  const costDenoms = costs.map((c) =>
+    attendees.reduce((s, a) => s + weightFor(a, c), 0),
+  );
+  const costLines = costs.map((c, idx) => {
     const isCourt = isCourtFeeCost(c.name);
-    const lineNames = isCourt ? names : otherNames;
+    const lineNames = attendees
+      .filter((a) => weightFor(a, c) > 0)
+      .map((a) => {
+        const isAbsent = a.weight === a.extra && a.extra > 0;
+        const w = weightFor(a, c);
+        const g = isCourt ? a.extra : w - (isAbsent ? 0 : 1);
+        let n = g > 0 ? `${a.name} +${g}` : a.name;
+        return { text: n, absent: isAbsent, name: a.name, extra: a.extra };
+      });
     // Split by weighted headcount (guests included) so /person matches what
     // each member actually owes, instead of dividing by voter count.
-    const denom = isCourt ? totalWeight : otherTotalWeight;
+    const denom = costDenoms[idx];
     return {
       name: c.name || "Cost",
       emoji: c.emoji || "🗒️",
@@ -206,15 +208,11 @@ function computeSelfServeCost(poll) {
   const paidMap = poll.costsPaid || {};
   const members = attendees.map((a) => {
     let amount = 0;
-    costs.forEach((c) => {
-      if (isCourtFeeCost(c.name)) {
-        amount +=
-          totalWeight > 0 ? ((c.amount || 0) * a.weight) / totalWeight : 0;
-      } else {
-        const w = otherWeight(a);
-        if (w > 0 && otherTotalWeight > 0) {
-          amount += ((c.amount || 0) * w) / otherTotalWeight;
-        }
+    costs.forEach((c, idx) => {
+      const w = weightFor(a, c);
+      const denom = costDenoms[idx];
+      if (w > 0 && denom > 0) {
+        amount += ((c.amount || 0) * w) / denom;
       }
     });
     return {
