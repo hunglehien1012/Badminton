@@ -395,6 +395,10 @@ async function unlockHostManage(pid) {
 // selfServeAttendees / computeSelfServeCost below), weighted by any "+N"
 // guest options they picked.
 let tempHostCosts = [];
+// Attendee pool (nameKey/name) available to pick from as "exempt" members on
+// each cost line — set once per renderHostManageForm() call, from the same
+// allAttendees pool the no-show picker uses.
+let tempHostAttendees = [];
 // Pending edits for the Manage-your-vote form — mirrors tempHostCosts:
 // nothing here touches Firebase until "Update" is pressed, so "Cancel"
 // can just discard it by re-rendering from the last known server poll.
@@ -408,7 +412,10 @@ function computeHostFormSnapshot() {
   const date = document.getElementById("hm-date")?.value || "";
   const costs = tempHostCosts
     .filter((c) => c.name || c.amount > 0)
-    .map((c) => `${c.name || ""}|${c.amount || 0}`)
+    .map(
+      (c) =>
+        `${c.name || ""}|${c.amount || 0}|${(c.exempt || []).slice().sort().join(",")}`,
+    )
     .join(";");
   const noShows = Object.keys(tempNoShows)
     .sort()
@@ -432,13 +439,17 @@ function renderHostManageForm(pid, p) {
   const body = document.getElementById("host-body");
   tempHostCosts =
     p.costs && p.costs.length > 0
-      ? p.costs.map((c) => ({ ...c }))
+      ? p.costs.map((c) => ({
+          ...c,
+          exempt: Array.isArray(c.exempt) ? c.exempt.slice() : [],
+        }))
       : COST_PRESETS.map((pr) => ({
           id: uid(),
           name: pr.name,
           emoji: pr.emoji,
           amount: 0,
           qty: "",
+          exempt: [],
         }));
   tempNoShows = { ...(p.noShows || {}) };
   tempCostBasisOptionId = p.costBasisOptionId || null;
@@ -474,6 +485,7 @@ function renderHostManageForm(pid, p) {
     }),
   );
   const allAttendees = Array.from(allAttendeesMap.values());
+  tempHostAttendees = allAttendees;
   const noShowAttendees = allAttendees.filter((a) => tempNoShows[a.nameKey]);
   const noShowChipsHtml = noShowAttendees
     .map((a) => noShowChipHtml(pid, a))
@@ -816,25 +828,74 @@ function renderHostCostLines() {
       const shortVal =
         c.amount > 0 ? Math.round(c.amount).toLocaleString("en-US") : "";
       const isCourt = isCourtFeeCost(c.name);
-      return `<div class="cost-line" data-cid="${c.id}">
-      <input class="cost-name-inp" type="text" placeholder="Cost name…" value="${esc(c.name)}"
-        style="flex:1;min-width:0${isCourt ? ";background:var(--surface-2, #f3f4f6);color:var(--muted);cursor:not-allowed" : ""}"
-        ${isCourt ? "disabled" : `oninput="updateHostCostField('${c.id}','name',this.value)"`} maxlength="30">
-      <div style="text-align:right;flex-shrink:0;margin-left:10px">
-        <div class="cost-input-wrap">
-          <input type="text" inputmode="numeric" class="cost-k" placeholder="0" value="${shortVal}"
-            style="text-align:right;width:110px"
-            onblur="syncHostCostAmount('${c.id}',this)"
-            onkeydown="if(event.key==='Enter'){syncHostCostAmount('${c.id}',this)}"
-            oninput="syncHostCostAmount('${c.id}',this)">
+      const exemptKeys = Array.isArray(c.exempt) ? c.exempt : [];
+      const exemptChipsHtml = exemptKeys
+        .map((k) => costExemptChipHtml(c.id, k))
+        .join("");
+      const exemptOptionsHtml = tempHostAttendees
+        .filter((a) => !exemptKeys.includes(a.nameKey))
+        .map((a) => `<option value="${a.nameKey}">${esc(a.name)}</option>`)
+        .join("");
+      const exemptSectionHtml = tempHostAttendees.length
+        ? `<div style="flex:1 1 100%;width:100%;margin-top:8px">
+        <div class="ns-chips" id="cost-exempt-chips-${c.id}" style="margin-bottom:6px">${exemptChipsHtml || '<span class="ns-trigger-placeholder" style="font-size:11.5px">No one exempt</span>'}</div>
+        <select style="font-size:12px;padding:4px 6px;width:auto;max-width:100%" onchange="if(this.value){addCostExemptMember('${c.id}', this.value); this.value='';}">
+          <option value="">+ Exempt a member…</option>
+          ${exemptOptionsHtml}
+        </select>
+      </div>`
+        : "";
+      return `<div class="cost-line" data-cid="${c.id}" style="flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px;flex:1 1 100%;width:100%">
+        <input class="cost-name-inp" type="text" placeholder="Cost name…" value="${esc(c.name)}"
+          style="flex:1;min-width:0${isCourt ? ";background:var(--surface-2, #f3f4f6);color:var(--muted);cursor:not-allowed" : ""}"
+          ${isCourt ? "disabled" : `oninput="updateHostCostField('${c.id}','name',this.value)"`} maxlength="30">
+        <div style="text-align:right;flex-shrink:0;margin-left:10px">
+          <div class="cost-input-wrap">
+            <input type="text" inputmode="numeric" class="cost-k" placeholder="0" value="${shortVal}"
+              style="text-align:right;width:110px"
+              onblur="syncHostCostAmount('${c.id}',this)"
+              onkeydown="if(event.key==='Enter'){syncHostCostAmount('${c.id}',this)}"
+              oninput="syncHostCostAmount('${c.id}',this)">
+          </div>
         </div>
+        <button class="hm-cost-remove" type="button" onclick="removeHostCostLine('${c.id}')" title="Remove" aria-label="Remove">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
       </div>
-      <button class="hm-cost-remove" type="button" onclick="removeHostCostLine('${c.id}')" title="Remove" aria-label="Remove">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
-      </button>
+      ${exemptSectionHtml}
     </div>`;
     })
     .join("");
+}
+// Chip for a member exempted from one specific cost line (e.g. Trung is
+// exempted from "Tiền nước") — looked up by nameKey against the same
+// attendee pool the no-show picker uses, since that's everyone this poll
+// actually has votes for.
+function costExemptChipHtml(cid, nameKey) {
+  const a = tempHostAttendees.find((x) => x.nameKey === nameKey);
+  const name = a ? a.name : nameKey;
+  return `<span class="ns-chip" style="font-size:11.5px">
+    <span class="ns-chip-name">${esc(name)}</span>
+    <span class="ns-chip-remove" onclick="removeCostExemptMember('${cid}','${nameKey}')">×</span>
+  </span>`;
+}
+// Nothing here touches Firebase until "Update" is pressed — like the cost
+// amounts themselves, this only mutates the pending tempHostCosts entry.
+function addCostExemptMember(cid, nameKey) {
+  const c = tempHostCosts.find((x) => x.id === cid);
+  if (!c) return;
+  if (!Array.isArray(c.exempt)) c.exempt = [];
+  if (!c.exempt.includes(nameKey)) c.exempt.push(nameKey);
+  renderHostCostLines();
+  updateHostSaveButtonState();
+}
+function removeCostExemptMember(cid, nameKey) {
+  const c = tempHostCosts.find((x) => x.id === cid);
+  if (!c) return;
+  c.exempt = (c.exempt || []).filter((k) => k !== nameKey);
+  renderHostCostLines();
+  updateHostSaveButtonState();
 }
 function updateHostCostField(cid, field, value) {
   const c = tempHostCosts.find((x) => x.id === cid);
@@ -852,7 +913,14 @@ function syncHostCostAmount(cid, el) {
   updateHostSaveButtonState();
 }
 function addHostCostLine() {
-  tempHostCosts.push({ id: uid(), name: "", emoji: "🗒️", amount: 0, qty: "" });
+  tempHostCosts.push({
+    id: uid(),
+    name: "",
+    emoji: "🗒️",
+    amount: 0,
+    qty: "",
+    exempt: [],
+  });
   renderHostCostLines();
   updateHostSaveButtonState();
   setTimeout(() => {
