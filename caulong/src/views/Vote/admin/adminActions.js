@@ -200,14 +200,12 @@ function renderPollList() {
       <div class="vp-action-group">
         <div class="vp-group-title">Voters</div>
         <div class="vp-group-buttons">
-          <button class="btn btn-ghost btn-sm" onclick="openMessengerImport('${pid}')" title="Add voters from screenshots of a Messenger poll">${ICON_CHECK.replace("#fff", "#6B7368")}<span>Import from Messenger</span></button>
+          <button class="btn btn-ghost btn-sm mi-import-btn" onclick="openMessengerImport('${pid}')" title="Add voters from screenshots of a Messenger poll">${ICON_CHECK.replace("#fff", "currentColor")}<span>Import from Messenger</span></button>
           <button class="btn btn-ghost btn-sm" onclick="renamePollVoter('${pid}')" title="Rename a specific voter's entry">${ICON_EDIT}<span>Rename Voter</span></button>
           <button class="btn btn-ghost btn-sm" onclick="removePollVoterByName('${pid}')" title="Remove a specific voter's entry by name">${ICON_REMOVE}<span>Remove Voter</span></button>
           <button class="btn btn-ghost btn-sm" onclick="clearPollLog('${pid}')" title="Delete all Activity log entries for this vote">${ICON_CLEAR}<span>Clear Log</span></button>
+          <button class="btn btn-danger btn-sm vp-delete" onclick="deletePoll('${pid}')">${ICON_TRASH}<span>Delete Vote</span></button>
         </div>
-      </div>
-      <div style="display:flex;justify-content:flex-end">
-        <button class="btn btn-danger btn-sm" onclick="deletePoll('${pid}')">${ICON_TRASH}<span>Delete Vote</span></button>
       </div>
       ${detail}
     </div>`;

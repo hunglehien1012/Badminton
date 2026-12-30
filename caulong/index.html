@@ -17,7 +17,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <!-- Bump every ?v= on each release, so browsers never mix cached old files with new ones (see README) -->
-<link rel="stylesheet" href="src/assets/styles.css?v=1">
+<link rel="stylesheet" href="src/assets/styles.css?v=2">
 </head>
 <body>
 
@@ -321,22 +321,49 @@
 
 <!-- ══════════════ MODAL: IMPORT VOTERS FROM MESSENGER SCREENSHOTS ══════════════ -->
 <div class="modal-backdrop" id="modal-messenger-import">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mi-title">
     <div class="modal-hd">
-      <span class="modal-title">Import from Messenger</span>
-      <button class="btn-icon" onclick="closeModal('modal-messenger-import')" style="font-size:20px">×</button>
+      <span class="mi-logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-5 0-9 3.6-9 8.2 0 2.6 1.3 4.8 3.3 6.3V21l3.1-1.7c.8.2 1.7.3 2.6.3 5 0 9-3.7 9-8.4S17 3 12 3z"/><path d="M7.5 13l3-3 2.7 2.200L16.5 9"/></svg></span>
+      <div class="mi-row-text">
+        <div class="modal-title" id="mi-title">Import from Messenger</div>
+        <div class="mi-meta">Match names in screenshots with group members</div>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modal-messenger-import')" aria-label="Close" style="font-size:20px">×</button>
     </div>
     <div class="modal-bd">
-      <button class="btn btn-ghost" style="width:100%;justify-content:center" onclick="document.getElementById('mi-files').click()">Choose screenshots</button>
+      <button type="button" class="mi-drop" onclick="document.getElementById('mi-files').click()" ondragover="onMiDrag(event)" ondragleave="onMiDrag(event)" ondrop="onMiDrag(event)">
+        <span class="mi-drop-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 16l4.6-4.6a2 2 0 012.8 0L16 16M14 14l1.6-1.6a2 2 0 012.8 0L20 14M14 8h.01"/></svg></span>
+        <span class="mi-row-text"><span class="mi-drop-title">Choose screenshots <span>or drop / paste them here</span></span><span class="mi-meta">Open each option's voter list in Messenger (“7 votes for Go”) and screenshot it, title included.</span></span>
+        <span class="mi-browse">Browse</span>
+      </button>
       <input type="file" id="mi-files" accept="image/*" multiple style="display:none" onchange="readMessengerImages(this.files);this.value=''">
-      <div class="mi-hint">Open the voter list of each option in Messenger (“7 votes for Go”) and screenshot it, title included. You can pick several images or paste one here.</div>
+      <div id="mi-previews"></div>
       <div id="mi-status" role="status"></div>
+      <div id="mi-intro" hidden><div class="mi-drop-title">Check the names below, then save</div><div class="mi-meta">Click a member to search, skip the row, or add someone new. Unmatched rows are not saved.</div></div>
       <div id="mi-rows"></div>
+      <div id="mi-empty"><div class="mi-drop-title">No screenshots imported yet</div><div class="mi-meta">Voters found in your screenshots will appear here for you to check.</div></div>
     </div>
     <div class="modal-ft">
+      <div class="mi-keys"><kbd>↑↓</kbd> navigate <kbd>Enter</kbd> select <kbd>Esc</kbd> close</div>
       <button class="btn btn-ghost" onclick="closeModal('modal-messenger-import')">Cancel</button>
       <button class="btn btn-primary" id="mi-save-btn" onclick="saveMessengerImport()" disabled>Save</button>
     </div>
+  </div>
+  <div id="mi-popover" hidden>
+    <div class="mi-search-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg>
+      <input type="text" id="mi-search" placeholder="Search member by name…" role="combobox" aria-label="Search members" aria-expanded="true" aria-controls="mi-list" autocomplete="off" oninput="onMiSearch()" onkeydown="onMiSearchKey(event)">
+      <button type="button" id="mi-search-clear" aria-label="Clear search" onclick="clearMiSearch()" hidden>×</button>
+    </div>
+    <div class="mi-actions">
+      <button type="button" class="mi-new" onclick="openMiNewForm()"><span class="mi-plus">+</span>Add as new member…</button>
+      <button type="button" class="mi-skip" id="mi-skip" onclick="skipMiRow()">— Skip this row —<span id="mi-skip-check" hidden>✓</span></button>
+    </div>
+    <form id="mi-new-form" onsubmit="event.preventDefault();confirmMiNewMember()" hidden>
+      <label for="mi-new-name">New group member</label>
+      <div><input type="text" id="mi-new-name" maxlength="30" placeholder="Enter name…" autocomplete="off"><button type="submit">Add</button></div>
+    </form>
+    <div id="mi-list" role="listbox" aria-label="Members"></div>
   </div>
 </div>
 
@@ -393,61 +420,61 @@
      ══════════════════════════════════════════════════════════════════ -->
 
 <!-- 1. Constants: cấu hình cố định -->
-<script src="src/constants/config.js?v=1"></script>
+<script src="src/constants/config.js?v=2"></script>
 
 
 <!-- 2. Services: storage, firebase, device, backup -->
-<script src="src/services/storage.js?v=1"></script>
-<script src="src/services/firebase.js?v=1"></script>
-<script src="src/services/device.js?v=1"></script>
+<script src="src/services/storage.js?v=2"></script>
+<script src="src/services/firebase.js?v=2"></script>
+<script src="src/services/device.js?v=2"></script>
 
 <!-- 3. Utils: hàm bổ trợ thuần túy -->
-<script src="src/utils/name.js?v=1"></script>
-<script src="src/utils/helpers.js?v=1"></script>
-<script src="src/constants/avatars.js?v=1"></script>
+<script src="src/utils/name.js?v=2"></script>
+<script src="src/utils/helpers.js?v=2"></script>
+<script src="src/constants/avatars.js?v=2"></script>
 
 <!-- 4. Context: trạng thái toàn cục -->
-<script src="src/context/state.js?v=1"></script>
+<script src="src/context/state.js?v=2"></script>
 
 <!-- 5. Components: UI tái sử dụng (modal, toast, confirm) -->
-<script src="src/components/modal.js?v=1"></script>
-<script src="src/components/toast.js?v=1"></script>
-<script src="src/components/confirmDialog.js?v=1"></script>
+<script src="src/components/modal.js?v=2"></script>
+<script src="src/components/toast.js?v=2"></script>
+<script src="src/components/confirmDialog.js?v=2"></script>
 
 <!-- 6. Layout: điều hướng tab -->
-<script src="src/layout/tabs.js?v=1"></script>
+<script src="src/layout/tabs.js?v=2"></script>
 
 <!-- 7. Views/Features -->
 <!-- Members -->
-<script src="src/views/Members/members.js?v=1"></script>
+<script src="src/views/Members/members.js?v=2"></script>
 <!-- Sessions -->
-<script src="src/views/Sessions/costCalc.js?v=1"></script>
-<script src="src/views/Sessions/sessionPollSync.js?v=1"></script>
-<script src="src/views/Sessions/sessionText.js?v=1"></script>
-<script src="src/views/Sessions/sessionList.js?v=1"></script>
-<script src="src/views/Sessions/sessionModal.js?v=1"></script>
-<script src="src/views/Sessions/sessionDetail.js?v=1"></script>
+<script src="src/views/Sessions/costCalc.js?v=2"></script>
+<script src="src/views/Sessions/sessionPollSync.js?v=2"></script>
+<script src="src/views/Sessions/sessionText.js?v=2"></script>
+<script src="src/views/Sessions/sessionList.js?v=2"></script>
+<script src="src/views/Sessions/sessionModal.js?v=2"></script>
+<script src="src/views/Sessions/sessionDetail.js?v=2"></script>
 <!-- Vote -->
-<script src="src/views/Vote/i18n.js?v=1"></script>
-<script src="src/views/Vote/admin/voteAdminTab.js?v=1"></script>
-<script src="src/views/Vote/admin/pollEditor.js?v=1"></script>
-<script src="src/views/Vote/admin/adminActions.js?v=1"></script>
-<script src="src/views/Vote/admin/messengerImport.js?v=1"></script>
-<script src="src/views/Vote/voter/voterPage.js?v=1"></script>
-<script src="src/views/Vote/hosting/selfServe.js?v=1"></script>
-<script src="src/views/Vote/activityLog.js?v=1"></script>
-<script src="src/views/Vote/admin/adminRateLimit.js?v=1"></script>
-<script src="src/views/Vote/voter/detailTab.js?v=1"></script>
-<script src="src/views/Vote/voter/participantsTab.js?v=1"></script>
-<script src="src/views/Vote/voter/paymentTab.js?v=1"></script>
-<script src="src/views/Vote/voter/voterIdentity.js?v=1"></script>
-<script src="src/views/Vote/voter/voterAvatar.js?v=1"></script>
+<script src="src/views/Vote/i18n.js?v=2"></script>
+<script src="src/views/Vote/admin/voteAdminTab.js?v=2"></script>
+<script src="src/views/Vote/admin/pollEditor.js?v=2"></script>
+<script src="src/views/Vote/admin/adminActions.js?v=2"></script>
+<script src="src/views/Vote/admin/messengerImport.js?v=2"></script>
+<script src="src/views/Vote/voter/voterPage.js?v=2"></script>
+<script src="src/views/Vote/hosting/selfServe.js?v=2"></script>
+<script src="src/views/Vote/activityLog.js?v=2"></script>
+<script src="src/views/Vote/admin/adminRateLimit.js?v=2"></script>
+<script src="src/views/Vote/voter/detailTab.js?v=2"></script>
+<script src="src/views/Vote/voter/participantsTab.js?v=2"></script>
+<script src="src/views/Vote/voter/paymentTab.js?v=2"></script>
+<script src="src/views/Vote/voter/voterIdentity.js?v=2"></script>
+<script src="src/views/Vote/voter/voterAvatar.js?v=2"></script>
 <!-- Export -->
-<script src="src/services/backup.js?v=1"></script>
-<script src="src/views/Export/exportPage.js?v=1"></script>
-<script src="src/views/Export/exportImage.js?v=1"></script>
+<script src="src/services/backup.js?v=2"></script>
+<script src="src/views/Export/exportPage.js?v=2"></script>
+<script src="src/views/Export/exportImage.js?v=2"></script>
 
 <!-- 8. Bảo vệ + Khởi tạo (LUÔN cuối cùng) -->
-<script src="src/utils/protection.js?v=1"></script>
-<script src="src/main.js?v=1"></script>
+<script src="src/utils/protection.js?v=2"></script>
+<script src="src/main.js?v=2"></script>
 </body></html>
