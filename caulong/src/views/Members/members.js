@@ -9,7 +9,11 @@
 async function saveMembers() {
   ss("hl_members", members);
   if (!fbReady()) return;
-  await ensureFirebaseAuth(); // don't race the write against anonymous sign-in still in flight
+  // Also waits for sign-in to settle, so the write can't race it.
+  if (await isAdminSessionExpired()) {
+    showAdminExpiredBanner();
+    return; // already saved locally; pushed by initMembersSync() after re-login
+  }
   const obj = {};
   members.forEach((m) => (obj[m.id] = m));
   try {
@@ -19,6 +23,9 @@ async function saveMembers() {
     console.error("[name-picker] saveMembers(): FAILED to write to", MEMBERS_ROOT, "—", err);
     showToast("Couldn't sync members to Firebase — check Firebase Rules (see console)");
   }
+}
+function showAdminExpiredBanner() {
+  document.getElementById("admin-expired-banner").hidden = false;
 }
 let _membersSyncStarted = false;
 let _adminInitialSyncDone = false; // ensures the admin-device auto-push (see initMembersSync) only runs once per page load

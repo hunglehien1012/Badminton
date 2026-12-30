@@ -65,6 +65,18 @@ async function getMyAuthUid() {
   return user ? user.uid : null;
 }
 
+// Cờ hl_admin trong localStorage không bao giờ hết hạn, còn phiên Firebase thì
+// có thể mất và bị thay bằng phiên ẩn danh → UI vẫn là admin nhưng mọi lệnh ghi
+// đều bị Rules từ chối. Chỉ trả về true khi CHẮC CHẮN đang đăng nhập bằng tài
+// khoản khác admin; chưa có user (mất mạng, timeout) không tính là hết hạn.
+// Môi trường local dùng test_members, Rules cho phép ẩn danh ghi nên bỏ qua.
+async function isAdminSessionExpired() {
+  if (IS_LOCAL_ENV) return false;
+  await ensureFirebaseAuth();
+  const user = fauth && fauth.currentUser;
+  return !!user && user.email !== ADMIN_EMAIL;
+}
+
 function fbReady() {
   if (fdb) return true;
   if (
