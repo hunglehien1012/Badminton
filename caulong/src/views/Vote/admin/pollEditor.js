@@ -183,6 +183,7 @@ async function listenPolls() {
     },
     (err) => {
       console.error(err);
+      pollsListenerOn = false; // Firebase dropped this listener; allow re-attaching
       showToast("Couldn't load vote data (check Firebase Rules)");
     },
   );
