@@ -1,45 +1,59 @@
 // ─── MEMBERS TAB ──────────────────────────────────────────────────
-// Persists the local member list AND mirrors it to Firebase (best-effort —
-// silently no-ops if Firebase isn't configured/reachable) so that voters on
-// other devices can read the real Fixed/Casual roster to validate names
-// against (see resolveNameForAction / MEMBERS_ROOT). Any failure (e.g.
-// Firebase Rules rejecting the write) is now logged loudly instead of
-// swallowed — a silent .catch(()=>{}) here was hiding exactly this kind of
-// problem before.
+// The roster is shared through Firebase (MEMBERS_ROOT): voters read it to
+// validate names, and every admin device keeps the same list (see listSync.js).
+// Call after EVERY change to `members`.
 async function saveMembers() {
   ss("hl_members", members);
-  ss("hl_unsynced_members", true); // cleared once Firebase has accepted them
   if (!fbReady()) return;
   // Also waits for sign-in to settle, so the write can't race it.
   if (await isAdminSessionExpired()) {
     showAdminExpiredBanner();
-    return; // already saved locally; pushed by restoreAdminSession()
+    return; // kept on this device; sent by restoreAdminSession()
   }
-  const obj = {};
-  members.forEach((m) => (obj[m.id] = m));
-  try {
-    await fdb.ref(MEMBERS_ROOT).set(obj);
-    ss("hl_unsynced_members", false);
-    console.log("[name-picker] saveMembers(): pushed", members.length, "member(s) to", MEMBERS_ROOT);
-  } catch (err) {
-    console.error("[name-picker] saveMembers(): FAILED to write to", MEMBERS_ROOT, "—", err);
-    showToast("Couldn't sync members to Firebase — check Firebase Rules (see console)");
-  }
+  membersSync.sync();
 }
-// Sends member edits made while logged out, right after logging in again.
-async function pushUnsyncedMembers() {
-  if (!ls("hl_unsynced_members")) return;
-  try {
-    // Keep people who asked to join in the meantime: saving replaces the list.
-    const snap = await fdb.ref(MEMBERS_ROOT).once("value");
-    Object.values(snap.val() || {}).forEach((rm) => {
-      if (rm.pending && !members.some((m) => m.id === rm.id)) members.push(rm);
-    });
-  } catch (err) {
-    console.error("Couldn't read members before saving", err);
-    return; // still marked as unsynced
+const membersSync = createListSync({
+  root: MEMBERS_ROOT,
+  listKey: "hl_members",
+  baseKey: "hl_members_base",
+  load: () => members,
+  save: (list) => {
+    members = list;
+    ss("hl_members", members);
+  },
+  encode: (m) => JSON.parse(JSON.stringify(m)), // Firebase rejects undefined
+  decode: (v) => v,
+  // A voter's device must never push its own, mostly empty list.
+  canMerge: () => !!ls("hl_admin"),
+  canPush: () => IS_LOCAL_ENV || isAdminSignedIn(),
+  firstBase: firstMembersBase,
+  onRemote: showRemoteMembers,
+  onChange: refreshMembersTab,
+  onError: (err) => {
+    console.error("[sync] members", err);
+    if (!ls("hl_admin")) return;
+    if (isPermissionDenied(err)) showAdminExpiredBanner();
+    else showToast("Couldn't sync members to Firebase (see console)");
+  },
+});
+// First sync on this device. Only the computer that already holds sessions can
+// have members Firebase has never seen; anywhere else, extra names are leftovers
+// from visiting as a voter, so the shared list wins.
+function firstMembersBase(list, remote) {
+  // Edits an older version of the app couldn't send.
+  if (ls("hl_unsynced_members")) {
+    localStorage.removeItem("hl_unsynced_members");
+    return {};
   }
-  await saveMembers();
+  const base = {};
+  list.forEach((m) => {
+    if (remote[m.id] || !sessions.length) base[m.id] = canonical(m);
+  });
+  return base;
+}
+function refreshMembersTab() {
+  const tab = document.getElementById("tab-members");
+  if (tab.classList.contains("active")) renderMembers();
 }
 function showAdminExpiredBanner() {
   document.getElementById("admin-expired-banner").hidden = false;
@@ -51,57 +65,28 @@ function hideAdminExpiredBanner() {
 async function reloginFromBanner() {
   if (await restoreAdminSession()) showToast("Đã đăng nhập lại");
 }
-let _membersSyncStarted = false;
-let _adminInitialSyncDone = false; // ensures the admin-device auto-push (see initMembersSync) only runs once per page load
-// Keeps `publicMembers` (read by any device, incl. voters with no local
-// admin data) live-synced from Firebase, and folds in any member a voter
-// requested-to-add from a DIFFERENT device (pending admin approval) into
-// this device's local `members` list too, so the admin sees it in the
-// Members tab without needing to refresh.
 async function initMembersSync() {
-  if (_membersSyncStarted || !fbReady()) return;
-  _membersSyncStarted = true;
-  await ensureFirebaseAuth(); // make sure "auth != null" is already true before we ever touch MEMBERS_ROOT
-  fdb.ref(MEMBERS_ROOT).on(
-    "value",
-    (snap) => {
-      const val = snap.val() || {};
-      publicMembers = Object.values(val);
-      console.log("[name-picker] initMembersSync(): loaded", publicMembers.length, "member(s) from", MEMBERS_ROOT);
-      let changed = false;
-      publicMembers.forEach((rm) => {
-        if (!members.find((m) => m.id === rm.id)) {
-          members.push(rm);
-          changed = true;
-        }
-      });
-      if (changed) {
-        ss("hl_members", members); // local only — don't re-push, avoids a sync loop
-        const tab = document.getElementById("tab-members");
-        if (tab && tab.classList.contains("active")) renderMembers();
-      }
-      // One-time-per-load safety net: if this is the ADMIN's device and its
-      // local list has members that never made it to Firebase (e.g. they were
-      // added before this sync feature existed), push the full merged list up
-      // now so voters on other devices can actually see them. Deliberately
-      // gated to admin only — a random voter's mostly-empty local `members`
-      // array must never overwrite the real list.
-      if (ls("hl_admin") && !_adminInitialSyncDone) {
-        _adminInitialSyncDone = true;
-        saveMembers();
-      }
-      const picker = document.getElementById("modal-name-picker");
-      if (picker && picker.classList.contains("open")) {
-        const q = document.getElementById("np-search");
-        renderNamePickerList(q ? q.value : "");
-      }
-    },
-    (err) => {
-      console.error("[name-picker] initMembersSync(): FAILED to read", MEMBERS_ROOT, "—", err);
-      _membersSyncStarted = false; // Firebase dropped this listener; allow re-attaching
-      if (ls("hl_admin") && isPermissionDenied(err)) showAdminExpiredBanner();
-    },
-  );
+  if (!fbReady()) return;
+  await ensureFirebaseAuth(); // "auth != null" must hold before touching MEMBERS_ROOT
+  membersSync.start();
+}
+function showRemoteMembers(remote) {
+  publicMembers = Object.values(remote);
+  if (!ls("hl_admin")) {
+    // Voters just remember every name they have seen.
+    const added = publicMembers.filter(
+      (rm) => !members.some((m) => m.id === rm.id),
+    );
+    if (added.length) {
+      members.push(...added);
+      ss("hl_members", members);
+    }
+  }
+  const picker = document.getElementById("modal-name-picker");
+  if (picker && picker.classList.contains("open")) {
+    const q = document.getElementById("np-search");
+    renderNamePickerList(q ? q.value : "");
+  }
 }
 function addMember() {
   const inp = document.getElementById("new-member-name");
@@ -283,7 +268,7 @@ async function markMemberPaidAll(mid) {
       count++;
     }
   });
-  ss("hl_sessions", sessions);
+  saveSessions();
   renderMembers();
   renderSessions();
   showToast(

@@ -8,6 +8,7 @@
 caulong_stg/
 ├── public/                  # File tĩnh không thay đổi
 │   ├── avatars/             # Ảnh đại diện thành viên
+│   ├── icons/               # Biểu tượng khi cài app lên điện thoại
 │   └── qr.jpg               # QR chuyển khoản
 ├── src/
 │   ├── assets/
@@ -20,6 +21,7 @@ caulong_stg/
 │   ├── services/            # Tầng giao tiếp dữ liệu (API/storage)
 │   │   ├── storage.js       # localStorage (ls/ss)
 │   │   ├── firebase.js      # Khởi tạo + auth Firebase
+│   │   ├── listSync.js      # Đồng bộ hai chiều giữa các máy admin (gộp khi cùng sửa)
 │   │   ├── device.js        # Device ID (chống vote trùng)
 │   │   └── backup.js        # Backup / Restore JSON
 │   ├── utils/               # Hàm bổ trợ thuần túy
@@ -42,6 +44,7 @@ caulong_stg/
 │   │   │   ├── sessionDetail.js    # Modal chi tiết
 │   │   │   ├── costCalc.js         # Tính tiền theo trọng số (guest/no-show)
 │   │   │   ├── sessionPollSync.js  # Đồng bộ chi phí Buổi ↔ Vote lên Firebase
+│   │   │   ├── sessionSync.js      # Đồng bộ buổi chơi giữa các máy admin
 │   │   │   └── sessionText.js      # Xuất text dán Messenger/Zalo
 │   │   ├── Members/
 │   │   │   └── members.js          # Thêm/sửa/xóa + sync roster lên Firebase
@@ -67,6 +70,7 @@ caulong_stg/
 │   │           └── selfServe.js    # Ai cũng tự tạo & quản lý vote riêng
 │   └── main.js              # KHỞI TẠO: migrate dữ liệu, render, routing URL
 ├── index.html               # Nạp script theo thứ tự phụ thuộc
+├── manifest.webmanifest    # Tên, biểu tượng khi cài app lên điện thoại
 ├── firebase-rules.json      # Security Rules mẫu
 ├── .env.example             # Mẫu cấu hình môi trường (không chứa key thật)
 ├── .gitignore
@@ -95,14 +99,14 @@ npx serve .
 
 - Firebase: sửa `src/constants/config.js` (API key, databaseURL, ADMIN_EMAIL, ADMIN_UID).
 - Avatar mặc định theo tên: thêm cặp `"Tên": "public/avatars/xxx.jpg"` vào `src/constants/avatars.js`.
-- Security Rules: dán nội dung `firebase-rules.json` vào Firebase Console.
+- Security Rules: dán nội dung `firebase-rules.json` vào Firebase Console. Nhánh `sessions` phải có trong Rules thì buổi chơi mới đồng bộ giữa các máy; chưa có thì app vẫn chạy và chỉ lưu trên máy.
 
 ## Cập nhật website
 
-GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 3 lên 4 (chạy trong thư mục `caulong`):
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 4 lên 5 (chạy trong thư mục `caulong`):
 
 ```bash
-perl -pi -e 's/\?v=3"/?v=4"/g' index.html
+perl -pi -e 's/\?v=4"/?v=5"/g' index.html
 ```
 
 ## Lộ trình nâng cấp (gợi ý)

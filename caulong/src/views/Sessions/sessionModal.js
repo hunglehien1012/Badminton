@@ -412,7 +412,7 @@ function saveSession() {
     tempSessionPollLink = null;
   }
 
-  ss("hl_sessions", sessions);
+  saveSessions();
   closeModal("modal-session");
   renderSessions();
   showToast(editingSessionId ? "Session updated" : "New session created");

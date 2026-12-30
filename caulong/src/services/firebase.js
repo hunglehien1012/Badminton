@@ -135,9 +135,10 @@ async function restoreAdminSession() {
   hideAdminExpiredBanner();
   // Gắn lại các listener đã bị Firebase thu hồi (không làm gì nếu còn sống).
   listenPolls();
-  await pushUnsyncedMembers();
-  initMembersSync();
-  pushUnsyncedSessionCosts();
+  // Gửi luôn những thay đổi chưa đồng bộ.
+  await initMembersSync();
+  membersSync.sync();
+  startSessionSync();
   return true;
 }
 

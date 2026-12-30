@@ -135,7 +135,7 @@ function linkPollToSession(pid, sid) {
     const cur = sessions.find((x) => x.pollId === pid);
     if (cur) {
       delete cur.pollId;
-      ss("hl_sessions", sessions);
+      saveSessions();
     }
     clearPollSessionCost(pid);
     renderPollList();
@@ -149,7 +149,7 @@ function linkPollToSession(pid, sid) {
     if (x.pollId === pid && x.id !== sid) delete x.pollId;
   });
   s.pollId = pid;
-  ss("hl_sessions", sessions);
+  saveSessions();
   syncSessionCostToPoll(s);
   renderPollList();
   showToast("Session linked to vote");

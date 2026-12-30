@@ -9,7 +9,7 @@
       changed = true;
     }
   });
-  if (changed) ss("hl_sessions", sessions);
+  if (changed) saveSessions();
 })();
 
 // On load: auto-add all members to default cost memberIds in modal
@@ -46,7 +46,7 @@ initMembersSync();
     return;
   }
   if (!isAdmin) initVoterLatest();
-  else pushUnsyncedSessionCosts();
+  else startSessionSync();
 })();
 
 // ——— COPY COST SUMMARY (Detail tab: Tổng / Mỗi người / Vote ko đi) ———
