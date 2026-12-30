@@ -43,6 +43,11 @@
   </div>
 </header>
 
+<div id="admin-expired-banner" class="no-print" role="alert" hidden>
+  <span>⚠️ Phiên admin đã hết hạn. Thay đổi thành viên chỉ được lưu trên máy này.</span>
+  <button class="btn btn-primary btn-sm" onclick="adminLogin()">Đăng nhập lại</button>
+</div>
+
 <!-- ══════════════ TAB: BUỔI CHƠI ══════════════ -->
 <div class="page active" id="tab-sessions">
   <div class="stats-row">
@@ -313,6 +318,27 @@
   </div>
 </div>
 
+<!-- ══════════════ MODAL: IMPORT VOTERS FROM MESSENGER SCREENSHOTS ══════════════ -->
+<div class="modal-backdrop" id="modal-messenger-import">
+  <div class="modal">
+    <div class="modal-hd">
+      <span class="modal-title">Import from Messenger</span>
+      <button class="btn-icon" onclick="closeModal('modal-messenger-import')" style="font-size:20px">×</button>
+    </div>
+    <div class="modal-bd">
+      <button class="btn btn-ghost" style="width:100%;justify-content:center" onclick="document.getElementById('mi-files').click()">Choose screenshots</button>
+      <input type="file" id="mi-files" accept="image/*" multiple style="display:none" onchange="readMessengerImages(this.files);this.value=''">
+      <div class="mi-hint">Open the voter list of each option in Messenger (“7 votes for Go”) and screenshot it, title included. You can pick several images or paste one here.</div>
+      <div id="mi-status" role="status"></div>
+      <div id="mi-rows"></div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost" onclick="closeModal('modal-messenger-import')">Cancel</button>
+      <button class="btn btn-primary" id="mi-save-btn" onclick="saveMessengerImport()" disabled>Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══════════════ MODAL: CREATE YOUR OWN VOTE (self-serve, no login) ══════════════ -->
 <div class="modal-backdrop" id="modal-host-create">
   <div class="modal">
@@ -405,6 +431,7 @@
 <script src="src/views/Vote/admin/voteAdminTab.js"></script>
 <script src="src/views/Vote/admin/pollEditor.js"></script>
 <script src="src/views/Vote/admin/adminActions.js"></script>
+<script src="src/views/Vote/admin/messengerImport.js"></script>
 <script src="src/views/Vote/voter/voterPage.js"></script>
 <script src="src/views/Vote/hosting/selfServe.js"></script>
 <script src="src/views/Vote/activityLog.js"></script>
