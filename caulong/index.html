@@ -16,7 +16,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<link rel="stylesheet" href="src/assets/styles.css">
+<!-- Bump every ?v= on each release, so browsers never mix cached old files with new ones (see README) -->
+<link rel="stylesheet" href="src/assets/styles.css?v=1">
 </head>
 <body>
 
@@ -392,61 +393,61 @@
      ══════════════════════════════════════════════════════════════════ -->
 
 <!-- 1. Constants: cấu hình cố định -->
-<script src="src/constants/config.js"></script>
+<script src="src/constants/config.js?v=1"></script>
 
 
 <!-- 2. Services: storage, firebase, device, backup -->
-<script src="src/services/storage.js"></script>
-<script src="src/services/firebase.js"></script>
-<script src="src/services/device.js"></script>
+<script src="src/services/storage.js?v=1"></script>
+<script src="src/services/firebase.js?v=1"></script>
+<script src="src/services/device.js?v=1"></script>
 
 <!-- 3. Utils: hàm bổ trợ thuần túy -->
-<script src="src/utils/name.js"></script>
-<script src="src/utils/helpers.js"></script>
-<script src="src/constants/avatars.js"></script>
+<script src="src/utils/name.js?v=1"></script>
+<script src="src/utils/helpers.js?v=1"></script>
+<script src="src/constants/avatars.js?v=1"></script>
 
 <!-- 4. Context: trạng thái toàn cục -->
-<script src="src/context/state.js"></script>
+<script src="src/context/state.js?v=1"></script>
 
 <!-- 5. Components: UI tái sử dụng (modal, toast, confirm) -->
-<script src="src/components/modal.js"></script>
-<script src="src/components/toast.js"></script>
-<script src="src/components/confirmDialog.js"></script>
+<script src="src/components/modal.js?v=1"></script>
+<script src="src/components/toast.js?v=1"></script>
+<script src="src/components/confirmDialog.js?v=1"></script>
 
 <!-- 6. Layout: điều hướng tab -->
-<script src="src/layout/tabs.js"></script>
+<script src="src/layout/tabs.js?v=1"></script>
 
 <!-- 7. Views/Features -->
 <!-- Members -->
-<script src="src/views/Members/members.js"></script>
+<script src="src/views/Members/members.js?v=1"></script>
 <!-- Sessions -->
-<script src="src/views/Sessions/costCalc.js"></script>
-<script src="src/views/Sessions/sessionPollSync.js"></script>
-<script src="src/views/Sessions/sessionText.js"></script>
-<script src="src/views/Sessions/sessionList.js"></script>
-<script src="src/views/Sessions/sessionModal.js"></script>
-<script src="src/views/Sessions/sessionDetail.js"></script>
+<script src="src/views/Sessions/costCalc.js?v=1"></script>
+<script src="src/views/Sessions/sessionPollSync.js?v=1"></script>
+<script src="src/views/Sessions/sessionText.js?v=1"></script>
+<script src="src/views/Sessions/sessionList.js?v=1"></script>
+<script src="src/views/Sessions/sessionModal.js?v=1"></script>
+<script src="src/views/Sessions/sessionDetail.js?v=1"></script>
 <!-- Vote -->
-<script src="src/views/Vote/i18n.js"></script>
-<script src="src/views/Vote/admin/voteAdminTab.js"></script>
-<script src="src/views/Vote/admin/pollEditor.js"></script>
-<script src="src/views/Vote/admin/adminActions.js"></script>
-<script src="src/views/Vote/admin/messengerImport.js"></script>
-<script src="src/views/Vote/voter/voterPage.js"></script>
-<script src="src/views/Vote/hosting/selfServe.js"></script>
-<script src="src/views/Vote/activityLog.js"></script>
-<script src="src/views/Vote/admin/adminRateLimit.js"></script>
-<script src="src/views/Vote/voter/detailTab.js"></script>
-<script src="src/views/Vote/voter/participantsTab.js"></script>
-<script src="src/views/Vote/voter/paymentTab.js"></script>
-<script src="src/views/Vote/voter/voterIdentity.js"></script>
-<script src="src/views/Vote/voter/voterAvatar.js"></script>
+<script src="src/views/Vote/i18n.js?v=1"></script>
+<script src="src/views/Vote/admin/voteAdminTab.js?v=1"></script>
+<script src="src/views/Vote/admin/pollEditor.js?v=1"></script>
+<script src="src/views/Vote/admin/adminActions.js?v=1"></script>
+<script src="src/views/Vote/admin/messengerImport.js?v=1"></script>
+<script src="src/views/Vote/voter/voterPage.js?v=1"></script>
+<script src="src/views/Vote/hosting/selfServe.js?v=1"></script>
+<script src="src/views/Vote/activityLog.js?v=1"></script>
+<script src="src/views/Vote/admin/adminRateLimit.js?v=1"></script>
+<script src="src/views/Vote/voter/detailTab.js?v=1"></script>
+<script src="src/views/Vote/voter/participantsTab.js?v=1"></script>
+<script src="src/views/Vote/voter/paymentTab.js?v=1"></script>
+<script src="src/views/Vote/voter/voterIdentity.js?v=1"></script>
+<script src="src/views/Vote/voter/voterAvatar.js?v=1"></script>
 <!-- Export -->
-<script src="src/services/backup.js"></script>
-<script src="src/views/Export/exportPage.js"></script>
-<script src="src/views/Export/exportImage.js"></script>
+<script src="src/services/backup.js?v=1"></script>
+<script src="src/views/Export/exportPage.js?v=1"></script>
+<script src="src/views/Export/exportImage.js?v=1"></script>
 
 <!-- 8. Bảo vệ + Khởi tạo (LUÔN cuối cùng) -->
-<script src="src/utils/protection.js"></script>
-<script src="src/main.js"></script>
+<script src="src/utils/protection.js?v=1"></script>
+<script src="src/main.js?v=1"></script>
 </body></html>

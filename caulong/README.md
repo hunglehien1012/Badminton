@@ -94,6 +94,14 @@ npx serve .
 - Avatar mặc định theo tên: thêm cặp `"Tên": "public/avatars/xxx.jpg"` vào `src/constants/avatars.js`.
 - Security Rules: dán nội dung `firebase-rules.json` vào Firebase Console.
 
+## Cập nhật website
+
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 1 lên 2 (chạy trong thư mục `caulong`):
+
+```bash
+perl -pi -e 's/\?v=1"/?v=2"/g' index.html
+```
+
 ## Lộ trình nâng cấp (gợi ý)
 
 Khi dự án lớn hơn, chuyển sang Vite + ES Modules: đổi mỗi file thành `export`/`import` thay vì biến toàn cục, đưa cấu hình vào `.env` (đã có sẵn `.env.example`), và các hàm gọi từ `onclick` trong HTML chuyển sang `addEventListener`.
