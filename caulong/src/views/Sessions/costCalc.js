@@ -19,10 +19,34 @@ function memberWeightForCost(session, memberId, cost) {
   const noShowCount = sm && sm.noShowCount ? sm.noShowCount : 0;
   return Math.max(0, full - noShowCount);
 }
+// Court fee when someone left early (session.play): split by time slot.
+// Returns null for other costs, or when everyone stayed (= normal split).
+function sessionCourtSplit(session, cost) {
+  if (!session.play || !isCourtFeeCost(cost.name)) return null;
+  return splitCourtByTime(session.play, sessionPlayers(session, cost.memberIds));
+}
+function sessionPlayers(session, memberIds) {
+  return memberIds.map((id) => {
+    const sm = session.members.find((m) => m.id === id);
+    return {
+      key: id,
+      weight: memberWeight(session, id),
+      noShow: (sm && sm.noShowCount) || 0,
+    };
+  });
+}
+function sessionLeftInfo(session, memberId) {
+  return leftInfo(session.play, sessionPlayers(session, [memberId])[0]);
+}
 function calcMemberAmount(session, memberId) {
   let total = 0;
   session.costs.forEach((c) => {
     if (!c.memberIds.includes(memberId)) return;
+    const split = sessionCourtSplit(session, c);
+    if (split) {
+      total += c.amount * split.shares[memberId];
+      return;
+    }
     const myWeight = memberWeightForCost(session, memberId, c);
     if (myWeight <= 0) return;
     const totalWeight = c.memberIds.reduce(
@@ -31,6 +55,9 @@ function calcMemberAmount(session, memberId) {
     );
     if (totalWeight > 0) total += (c.amount * myWeight) / totalWeight;
   });
-  return Math.ceil(total / 1000) * 1000;
+  // Sessions without early leavers keep the exact amounts they always had.
+  return validEarly(session.play).length
+    ? roundUpToThousand(total)
+    : Math.ceil(total / 1000) * 1000;
 }
 

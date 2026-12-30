@@ -5,7 +5,59 @@
 // để BẤT KỲ ai có link vote cũng xem được (tab "Thanh toán"), dù họ không
 // phải là admin và không có quyền truy cập localStorage của admin.
 function syncSessionCostToPoll(session) {
-  if (!session || !session.pollId || !fbReady()) return;
+  if (!session || !session.pollId) return;
+  writeSessionCost(session.pollId, sessionCostSnapshot(session));
+}
+// Ghi (hoặc xóa, khi cost = null) phần chi phí trên poll. Poll được đánh dấu
+// "chưa đồng bộ" cho tới khi Firebase nhận, để nếu mất phiên admin hay mất mạng
+// thì gửi lại sau thay vì trang vote giữ số tiền cũ mà không ai biết.
+async function writeSessionCost(pollId, cost) {
+  setCostUnsynced(pollId, true);
+  if (!fbReady()) return;
+  if (await isAdminSessionExpired()) {
+    showAdminExpiredBanner();
+    return;
+  }
+  try {
+    await fdb.ref(POLLS_ROOT + "/" + pollId + "/sessionCost").set(cost);
+    setCostUnsynced(pollId, false);
+  } catch (err) {
+    console.error("Sync session cost to poll failed", err);
+    setCostUnsynced(pollId, true);
+    if (isPermissionDenied(err)) showAdminExpiredBanner();
+    else showToast("Couldn't update the vote's Payment page");
+  }
+}
+function setCostUnsynced(pollId, unsynced) {
+  const list = (ls("hl_unsynced_costs") || []).filter((id) => id !== pollId);
+  if (unsynced) list.push(pollId);
+  ss("hl_unsynced_costs", list);
+}
+// Gửi lại những gì chưa đồng bộ: sau khi đăng nhập lại và mỗi lần mở app.
+async function pushUnsyncedSessionCosts() {
+  const list = ls("hl_unsynced_costs") || [];
+  if (!list.length || !fbReady() || (await isAdminSessionExpired())) return;
+  for (const pollId of list) {
+    try {
+      const snap = await fdb
+        .ref(POLLS_ROOT + "/" + pollId + "/status")
+        .once("value");
+      if (!snap.val()) {
+        setCostUnsynced(pollId, false); // vote đã bị xóa, đừng tạo lại
+        continue;
+      }
+    } catch (err) {
+      console.error("Couldn't check poll before syncing", err);
+      continue;
+    }
+    const session = sessions.find((s) => s.pollId === pollId);
+    await writeSessionCost(
+      pollId,
+      session ? sessionCostSnapshot(session) : null,
+    );
+  }
+}
+function sessionCostSnapshot(session) {
   const activeMembers = session.members.filter(
     (m) => calcMemberAmount(session, m.id) > 0,
   );
@@ -23,13 +75,20 @@ function syncSessionCostToPoll(session) {
       (sum, id) => sum + memberWeightForCost(session, id, c),
       0,
     );
-    const perPerson = lineWeight > 0 ? c.amount / lineWeight : 0;
+    const split = sessionCourtSplit(session, c);
+    // With early leavers, /person is the price for staying the whole time.
+    const perPerson = split
+      ? c.amount * split.fullShare
+      : lineWeight > 0
+        ? c.amount / lineWeight
+        : 0;
     return {
       name: c.name || "Cost",
       emoji: c.emoji || "🗒️",
       amount: c.amount,
       perPerson,
       names,
+      ...(split ? { slots: slotAmounts(split, c.amount) } : {}),
     };
   });
   const membersSnap = activeMembers.map((m) => ({
@@ -40,6 +99,7 @@ function syncSessionCostToPoll(session) {
     extra: m.guestCount || 0,
     noShow: !!(m.noShowCount && m.noShowCount > 0),
     noShowCount: m.noShowCount || 0,
+    ...sessionLeftInfo(session, m.id),
   }));
   const total = session.costs.reduce((s, c) => s + (c.amount || 0), 0);
   const collected = membersSnap
@@ -49,29 +109,22 @@ function syncSessionCostToPoll(session) {
     (sum, m) => sum + memberWeight(session, m.id),
     0,
   );
-  fdb
-    .ref(POLLS_ROOT + "/" + session.pollId + "/sessionCost")
-    .set({
-      sessionId: session.id,
-      date: session.date,
-      note: session.note || "",
-      total,
-      collected,
-      pending: total - collected,
-      costs,
-      members: membersSnap,
-      splitCount,
-      updatedAt: Date.now(),
-    })
-    .catch((err) => console.error("Sync session cost to poll failed", err));
+  return {
+    sessionId: session.id,
+    date: session.date,
+    note: session.note || "",
+    total,
+    collected,
+    pending: total - collected,
+    costs,
+    members: membersSnap,
+    splitCount,
+    updatedAt: Date.now(),
+  };
 }
 
 function clearPollSessionCost(pollId) {
-  if (!pollId || !fbReady()) return;
-  fdb
-    .ref(POLLS_ROOT + "/" + pollId + "/sessionCost")
-    .remove()
-    .catch((err) => console.error("Clear poll session cost failed", err));
+  if (pollId) writeSessionCost(pollId, null);
 }
 
 // Link/unlink an existing session to a poll from the admin's Vote list, so

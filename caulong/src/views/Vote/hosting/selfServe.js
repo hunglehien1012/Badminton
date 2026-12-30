@@ -12,72 +12,88 @@ function hcSetView(title) {
   const t = document.getElementById("host-view-title");
   if (t) t.textContent = title;
 }
-// Recovery net for "I lost my manage link": every poll this device created
-// (see submitHostCreatePollModal) has its id remembered in hl_my_hosted_polls,
-// so this device can always find its way back — but ONLY from the same
-// browser/device. If someone clears site data, switches devices, or never
-// opens it again after creating, there's no login to fall back on, so
-// there's genuinely no way to recover it; they'd need a fresh vote made for
-// them (by another host, or by the admin).
+// The signed-in admin may manage every vote; Firebase Rules check the same
+// account, so this only decides what to show.
+function isAdminUser() {
+  const user = fauth && fauth.currentUser;
+  return !!user && user.email === ADMIN_EMAIL;
+}
+// Votes this device can manage are listed straight away: the ones it created
+// (its auth uid, or the ids remembered in hl_my_hosted_polls), or every vote
+// for the admin. Anything else can be looked up by organizer name.
+let hostedPolls = {};
 async function openMyHostedVotesModal() {
   document.getElementById("hc-modal-title").textContent = "My hosted votes";
   document.getElementById("hc-modal-copy-icon").innerHTML = "";
   document.getElementById("hc-modal-footer").innerHTML = "";
   openModal("modal-host-create");
   const body = document.getElementById("hc-modal-body");
+  const message = (text) => {
+    body.innerHTML = `<div style="text-align:center;font-size:13px;color:var(--muted);padding:10px 0">${text}</div>`;
+  };
   if (!fbReady()) {
-    body.innerHTML =
-      '<div style="text-align:center;font-size:13px;color:var(--muted);padding:10px 0">⚠️ The vote system isn\'t configured yet.</div>';
+    message("⚠️ The vote system isn't configured yet.");
     return;
   }
-  // Matching your name against the vote's Organizer field is what grants
-  // access now — this works from any device, not just the one that created
-  // the vote (see loadMyHostedVotes / unlockHostManage).
-  body.innerHTML = `
-    <div style="margin-bottom:10px">
-      <label class="field-label">Your name</label>
-      <input type="text" id="mhv-name" maxlength="30" value="${esc((ls("hl_voter_locked_name") || "").trim())}" onkeydown="if(event.key==='Enter'){loadMyHostedVotes();}">
+  message("Loading…");
+  try {
+    await ensureFirebaseAuth();
+    hostedPolls = (await fdb.ref(POLLS_ROOT).once("value")).val() || {};
+  } catch (err) {
+    console.error(err);
+    message("Couldn't load votes. Please try again later.");
+    return;
+  }
+  const admin = isAdminUser();
+  const myUid = fauth.currentUser && fauth.currentUser.uid;
+  const remembered = ls("hl_my_hosted_polls") || [];
+  const mine = hostedVoteRows(
+    (p, pid) =>
+      admin ||
+      remembered.includes(pid) ||
+      (!!myUid &&
+        (p.creatorUid === myUid || !!(p.editorUids && p.editorUids[myUid]))),
+  );
+  const search = `
+    <label class="field-label">Find by organizer name</label>
+    <div style="display:flex;gap:6px">
+      <input type="text" id="mhv-name" maxlength="30" style="flex:1" onkeydown="if(event.key==='Enter'){findHostedVotes();}">
+      <button class="btn btn-ghost btn-sm" onclick="findHostedVotes()">Find</button>
     </div>
-    <button class="vv-vote-btn" onclick="loadMyHostedVotes()">Show my votes</button>
+    <div id="mhv-results" style="margin-top:10px"></div>`;
+  body.innerHTML = `
+    <label class="field-label">${admin ? "All votes (admin)" : "Created on this device"}</label>
+    <div style="margin-bottom:16px">${mine || '<div style="font-size:13px;color:var(--muted);padding:4px 0">No votes yet.</div>'}</div>
+    ${admin ? "" : search}
   `;
 }
-function loadMyHostedVotes() {
-  const name = (document.getElementById("mhv-name").value || "").trim();
-  if (!name) {
-    showToast("Please enter your name");
-    return;
-  }
-  const key = nameKey(name);
-  const body = document.getElementById("hc-modal-body");
-  body.innerHTML =
-    '<div style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0">Loading…</div>';
-  ensureFirebaseAuth()
-    .then(() => fdb.ref(POLLS_ROOT).once("value"))
-    .then((snap) => {
-      const all = snap.val() || {};
-      ss("hl_voter_locked_name", name); // remember so the manage page can unlock straight away
-      const rows = Object.entries(all)
-        .filter(([, p]) => p && nameKey(p.organizer) === key)
-        .sort(([, a], [, b]) => (b.createdAt || 0) - (a.createdAt || 0))
-        .map(
-          ([pid, p]) => `
+function hostedVoteRows(filter) {
+  return Object.entries(hostedPolls)
+    .filter(([pid, p]) => p && filter(p, pid))
+    .sort(([, a], [, b]) => (b.createdAt || 0) - (a.createdAt || 0))
+    .map(
+      ([pid, p]) => `
         <div class="player-item" style="margin-bottom:8px;cursor:pointer" onclick="closeModal('modal-host-create');location.href='?manage=${pid}'">
           <div style="flex:1">
             <div class="pi-name">${esc(p.note || "Untitled vote")}</div>
-            <div class="pi-detail">${esc(fmtDate(p.date))} · ${p.status === "open" ? "Open" : "Closed"}</div>
+            <div class="pi-detail">${esc(fmtDate(p.date))} · ${p.status === "open" ? "Open" : "Closed"}${p.organizer ? " · " + esc(p.organizer) : ""}</div>
           </div>
         </div>`,
-        )
-        .join("");
-      body.innerHTML =
-        rows ||
-        `<div style="text-align:center;font-size:13px;color:var(--muted);padding:10px 0">No votes with "${esc(name)}" were found.</div>`;
-    })
-    .catch((err) => {
-      console.error(err);
-      body.innerHTML =
-        '<div style="text-align:center;font-size:13px;color:var(--muted);padding:10px 0">Couldn\'t load votes. Please try again later.</div>';
-    });
+    )
+    .join("");
+}
+// Only searches: the name typed here must not replace the name this person
+// votes under (hl_voter_locked_name).
+function findHostedVotes() {
+  const name = (document.getElementById("mhv-name").value || "").trim();
+  if (!name) {
+    showToast("Please enter a name");
+    return;
+  }
+  const key = nameKey(name);
+  document.getElementById("mhv-results").innerHTML =
+    hostedVoteRows((p) => !!p.organizer && nameKey(p.organizer) === key) ||
+    `<div style="font-size:13px;color:var(--muted);padding:4px 0">No votes with "${esc(name)}" were found.</div>`;
 }
 async function openHostCreateModal() {
   document.getElementById("hc-modal-title").textContent =
@@ -236,6 +252,26 @@ function renderHostCreateModalSuccess(pid) {
   document.getElementById("hc-modal-footer").innerHTML =
     `<button class="btn btn-primary" onclick="closeModal('modal-host-create');location.href='?poll=${pid}'">${t("viewVotePage")}</button>`;
 }
+// Set once the organizer's name has been typed on this page (see
+// unlockHostManage), so later snapshots keep showing the form.
+let hostUnlockedPid = null;
+let hostSaving = false;
+function hostFormIsDirty() {
+  return (
+    !!document.getElementById("hm-title") &&
+    computeHostFormSnapshot() !== hostManageBaselineSnapshot
+  );
+}
+// Every vote cast re-fires the poll listener. Never let that wipe edits the
+// host hasn't saved yet: keep the form and only refresh the open/close button.
+function refreshHostManageForm(pid, p) {
+  if (!hostSaving && !hostFormIsDirty()) {
+    renderHostManageForm(pid, p);
+    return;
+  }
+  const btn = document.getElementById("hm-status-btn");
+  if (btn) btn.textContent = p.status === "open" ? "Close vote" : "Reopen vote";
+}
 async function initHostManageView(pid) {
   hcSetView("Manage your vote");
   const body = document.getElementById("host-body");
@@ -245,15 +281,17 @@ async function initHostManageView(pid) {
     return;
   }
   await ensureFirebaseAuth();
-  const myUid = await getMyAuthUid();
   // Guards the one-time "claim" write below (see isOrganizerMatch branch) so
   // we don't retry it on every single snapshot re-fire (e.g. someone else
   // voting), only once per page load unless it actually failed.
   let claimAttempted = false;
-  fdb.ref(POLLS_ROOT + "/" + pid).on(
+  const ref = fdb.ref(POLLS_ROOT + "/" + pid);
+  ref.off("value"); // this may run again after an admin login on this page
+  ref.on(
     "value",
     (snap) => {
       const p = snap.val();
+      const myUid = fauth.currentUser && fauth.currentUser.uid;
       if (!p) {
         body.innerHTML =
           '<div style="text-align:center;font-size:13px;color:var(--muted);padding:16px 10px">This vote no longer exists.</div>';
@@ -268,8 +306,13 @@ async function initHostManageView(pid) {
         !!(p.organizer || "").trim() &&
         !!lockedName &&
         nameKey(lockedName) === nameKey(p.organizer);
-      if (isCreator || isClaimedEditor) {
-        renderHostManageForm(pid, p);
+      if (
+        isAdminUser() ||
+        isCreator ||
+        isClaimedEditor ||
+        hostUnlockedPid === pid
+      ) {
+        refreshHostManageForm(pid, p);
         return;
       }
       if (isOrganizerMatch) {
@@ -293,7 +336,8 @@ async function initHostManageView(pid) {
           const proceedOptimistically = () => {
             if (claimSettled) return;
             claimSettled = true;
-            renderHostManageForm(pid, p);
+            hostUnlockedPid = pid;
+            refreshHostManageForm(pid, p);
           };
           const claimTimeout = setTimeout(proceedOptimistically, 4000);
           fdb
@@ -310,7 +354,7 @@ async function initHostManageView(pid) {
               if (!claimSettled) {
                 claimSettled = true;
                 body.innerHTML =
-                  '<div style="text-align:center;font-size:13px;color:var(--muted);padding:16px 10px;line-height:1.6">⚠️ Your name matches this vote\'s organizer, but this device couldn\'t get edit access (Firebase Rules rejected it). Ask whoever set up Firebase to add the <code>editorUids</code> rule.</div>';
+                  '<div style="text-align:center;font-size:13px;color:var(--muted);padding:16px 10px;line-height:1.6">⚠️ Your name matches this vote\'s organizer, but this device couldn\'t get edit access (Firebase Rules rejected it). Ask whoever set up Firebase to add the <code>editorUids</code> rule.</div>' + adminUnlockHtml(pid);
               }
             });
           // "value" will also re-fire once the write above actually lands,
@@ -320,17 +364,25 @@ async function initHostManageView(pid) {
             '<div style="text-align:center;font-size:13px;color:var(--muted);padding:16px 10px">Unlocking manage access…</div>';
           return;
         }
-        renderHostManageForm(pid, p);
+        refreshHostManageForm(pid, p);
         return;
       }
       renderHostManageNameGate(pid, p);
     },
     (err) => {
       console.error(err);
+      if (hostFormIsDirty()) return; // session lost mid-edit: Update recovers it
       body.innerHTML =
         '<div style="text-align:center;font-size:13px;color:var(--muted);padding:10px 0">Couldn\'t load this vote. Please try again later.</div>';
     },
   );
+}
+// Same discreet "Brian" login link as the public vote page.
+function adminUnlockHtml(pid) {
+  return `<div style="text-align:center;margin-top:14px"><span onclick="unlockHostManageAsAdmin('${pid}')" style="font-size:13px;font-weight:600;color:var(--muted);cursor:pointer">Brian</span></div>`;
+}
+async function unlockHostManageAsAdmin(pid) {
+  if (await restoreAdminSession()) initHostManageView(pid);
 }
 // Shown instead of the manage form when neither this device nor the saved
 // name is recognized. Anyone whose name matches the vote's Organizer field
@@ -340,7 +392,7 @@ function renderHostManageNameGate(pid, p) {
   const body = document.getElementById("host-body");
   if (!(p.organizer || "").trim()) {
     body.innerHTML =
-      '<div style="text-align:center;font-size:13px;color:var(--muted);padding:16px 10px;line-height:1.6">🔒 This vote has no Organizer set, so it can only be managed from the device that created it.</div>';
+      '<div style="text-align:center;font-size:13px;color:var(--muted);padding:16px 10px;line-height:1.6">🔒 This vote has no Organizer set, so it can only be managed from the device that created it.</div>' + adminUnlockHtml(pid);
     return;
   }
   body.innerHTML = `
@@ -350,6 +402,7 @@ function renderHostManageNameGate(pid, p) {
       <input type="text" id="hmg-name" placeholder="Enter organizer's name…" maxlength="30" value="${esc((ls("hl_voter_locked_name") || "").trim())}" onkeydown="if(event.key==='Enter'){unlockHostManage('${pid}')}">
     </div>
     <button class="vv-vote-btn" onclick="unlockHostManage('${pid}')">Unlock</button>
+    ${adminUnlockHtml(pid)}
   `;
 }
 async function unlockHostManage(pid) {
@@ -364,7 +417,7 @@ async function unlockHostManage(pid) {
     showToast("That name doesn't match this vote's Organizer");
     return;
   }
-  ss("hl_voter_locked_name", name);
+  hostUnlockedPid = pid;
   // Also claim real (Rules-recognized) edit access for this device — typing
   // the matching name only unlocks the UI locally; without this write,
   // Update/Close/Delete would still fail with PERMISSION_DENIED afterwards.
@@ -427,9 +480,11 @@ function computeHostFormSnapshot() {
     costs,
     noShows,
     costBasis: tempCostBasisOptionId || "",
+    play: leftEarlyValue(),
   });
 }
 function updateHostSaveButtonState() {
+  renderLeftEarly(); // its preview depends on the costs, no-shows and exemptions
   const btn = document.getElementById("hm-update-btn");
   if (!btn) return;
   btn.disabled = computeHostFormSnapshot() === hostManageBaselineSnapshot;
@@ -525,8 +580,13 @@ function renderHostManageForm(pid, p) {
         <div class="ns-list" id="hm-noshow-list">${noShowRowsHtml}</div>
       </div>
     </div>
+    <div style="margin-bottom:16px">
+      <label class="field-label">Court price &amp; leaving early</label>
+      <div class="le-hint" style="margin-bottom:6px">Set the price per hour and who left early; the court fee is then split by time slot. Other costs stay the same.</div>
+      <div id="hm-left-early"></div>
+    </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding-top:14px;border-top:1px solid var(--border)">
-      <button class="btn btn-ghost" onclick="togglePollStatus('${pid}')">${p.status === "open" ? "Close vote" : "Reopen vote"}</button>
+      <button class="btn btn-ghost" id="hm-status-btn" onclick="togglePollStatus('${pid}')">${p.status === "open" ? "Close vote" : "Reopen vote"}</button>
       <div style="display:flex;gap:14px">
         <button class="btn btn-ghost" onclick="cancelHostManageEdits('${pid}')">Cancel</button>
         <button class="btn btn-primary" id="hm-update-btn" disabled style="background:var(--blue);border-color:var(--blue)" onclick="saveHostPollEdits('${pid}')">Update</button>
@@ -542,6 +602,7 @@ function renderHostManageForm(pid, p) {
     </div>
   `;
   renderHostCostLines();
+  startHostLeftEarly(p);
   // The Firebase listener re-renders this whole form whenever the poll
   // changes on the server (e.g. someone votes) — that would otherwise
   // visibly close the panel and clear the search box mid-edit, so restore
@@ -564,6 +625,34 @@ function renderHostManageForm(pid, p) {
   // stays disabled until something actually differs from this.
   hostManageBaselineSnapshot = computeHostFormSnapshot();
   updateHostSaveButtonState();
+}
+function startHostLeftEarly(p) {
+  const pending = () => ({
+    ...p,
+    noShows: tempNoShows,
+    costBasisOptionId: tempCostBasisOptionId,
+  });
+  // The people the cost is split between, or every voter while that's a tie.
+  const attendees = () =>
+    (pickCostBasisOption(pending()) || { attendees: tempHostAttendees })
+      .attendees;
+  startLeftEarly({
+    wrapId: "hm-left-early",
+    play: p.play,
+    people: () => votePlayers(pending(), attendees()),
+    lines: () =>
+      tempHostCosts
+        .filter((c) => isCourtFeeCost(c.name))
+        .map((c) => ({
+          amount: c.amount || 0,
+          people: votePlayers(pending(), attendees(), c),
+        })),
+    setAmount: (v) => {
+      tempHostCosts.find((c) => isCourtFeeCost(c.name)).amount = v;
+      renderHostCostLines();
+    },
+    onChange: updateHostSaveButtonState,
+  });
 }
 // Discards every pending edit (title/date fields, cost lines, no-show
 // selections, cost-basis pick) by simply re-rendering straight from the
@@ -933,7 +1022,7 @@ function removeHostCostLine(cid) {
   renderHostCostLines();
   updateHostSaveButtonState();
 }
-function saveHostPollEdits(pid) {
+async function saveHostPollEdits(pid) {
   const title = (document.getElementById("hm-title").value || "").trim();
   const date = document.getElementById("hm-date").value;
   if (!date) {
@@ -943,23 +1032,40 @@ function saveHostPollEdits(pid) {
   const btn = document.getElementById("hm-update-btn");
   if (btn) btn.disabled = true; // instant feedback; the listener re-render confirms it
   const costs = tempHostCosts.filter((c) => c.name || c.amount > 0);
-  fdb
-    .ref(POLLS_ROOT + "/" + pid)
-    .update({
-      note: title,
-      date,
-      costs,
-      noShows: Object.keys(tempNoShows).length ? tempNoShows : null,
-      costBasisOptionId: tempCostBasisOptionId || null,
-    })
-    .then(() => showToast("Updated"))
-    .catch((err) => {
-      console.error(err);
-      if (btn) btn.disabled = false; // save failed — let them retry
-      showToast(
-        "Error: " + (err && err.message ? err.message : "couldn't connect"),
-      );
-    });
+  const changes = {
+    note: title,
+    date,
+    costs,
+    noShows: Object.keys(tempNoShows).length ? tempNoShows : null,
+    costBasisOptionId: tempCostBasisOptionId || null,
+    play: leftEarlyValue(),
+  };
+  // The listener fires before the server answers; hold the form until then so
+  // a rejected save doesn't throw the edits away.
+  hostSaving = true;
+  try {
+    // The admin's session can be lost while the page is open: log in again.
+    const user = fauth.currentUser;
+    const isCreator =
+      !!user && (pollsCache[pid] || {}).creatorUid === user.uid;
+    if (ls("hl_admin") && !isAdminUser() && !isCreator) {
+      if (!(await restoreAdminSession())) return;
+      initHostManageView(pid); // its listener was dropped with the session
+    }
+    await fdb.ref(POLLS_ROOT + "/" + pid).update(changes);
+    hostSaving = false;
+    rememberPlayTime(changes.play);
+    renderHostManageForm(pid, pollsCache[pid]);
+    showToast("Updated");
+  } catch (err) {
+    console.error(err);
+    showToast(
+      "Error: " + (err && err.message ? err.message : "couldn't connect"),
+    );
+  } finally {
+    hostSaving = false;
+    updateHostSaveButtonState();
+  }
 }
 // overwrite the admin's rename right back on the voter's next Submit tap.
 function syncLockedNameFromServer(poll) {

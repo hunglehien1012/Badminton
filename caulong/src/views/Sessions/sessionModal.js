@@ -45,6 +45,7 @@ function openNewSession() {
   tempCosts.forEach((c) => (c.memberIds = [...fixedIds]));
   renderCostLines();
   renderModalMembers();
+  startSessionLeftEarly(null);
   openModal("modal-session");
 }
 
@@ -80,8 +81,38 @@ function openEditSession(sid) {
   });
   renderCostLines();
   renderModalMembers();
+  startSessionLeftEarly(s.play);
   closeModal("modal-detail");
   openModal("modal-session");
+}
+
+// play uses member ids as keys.
+function startSessionLeftEarly(play) {
+  const draft = () => ({ members: tempMembers });
+  const included = () => tempMembers.filter((m) => m.included).map((m) => m.id);
+  startLeftEarly({
+    wrapId: "ms-left-early",
+    play,
+    people: () =>
+      sessionPlayers(draft(), included()).map((p) => ({
+        ...p,
+        name: tempMembers.find((m) => m.id === p.key).name,
+      })),
+    lines: () =>
+      tempCosts
+        .filter((c) => isCourtFeeCost(c.name))
+        .map((c) => ({
+          amount: c.amount || 0,
+          people: sessionPlayers(
+            draft(),
+            c.memberIds.filter((id) => included().includes(id)),
+          ),
+        })),
+    setAmount: (v) => {
+      tempCosts.find((c) => isCourtFeeCost(c.name)).amount = v;
+      renderCostLines();
+    },
+  });
 }
 
 function addCostLine() {
@@ -151,6 +182,7 @@ function renderCostLines() {
     </div>`;
     })
     .join("");
+  renderLeftEarly();
 }
 
 function syncCostAmount(cid, el) {
@@ -160,6 +192,7 @@ function syncCostAmount(cid, el) {
     // If value looks like already in full VND (>=1000) keep it, else treat as k
     cost.amount = v >= 1000 ? Math.round(v) : Math.round(v * 1000);
     updateCostDisplay(el);
+    renderLeftEarly();
   }
 }
 
@@ -263,6 +296,7 @@ function renderModalMembers() {
       .join("");
   }
   wrap.innerHTML = html;
+  renderLeftEarly();
 }
 
 function toggleModalMember(mid, checked) {
@@ -274,6 +308,7 @@ function toggleModalMember(mid, checked) {
       tempCosts.forEach((c) => {
         c.memberIds = c.memberIds.filter((id) => id !== mid);
       });
+      removeLeftEarly(mid);
     }
     renderCostLines();
   }
@@ -325,6 +360,8 @@ function saveSession() {
       return { ...c, memberIds: mids };
     });
 
+  const play = leftEarlyValue();
+  rememberPlayTime(play);
   if (editingSessionId) {
     const idx = sessions.findIndex((s) => s.id === editingSessionId);
     if (idx !== -1) {
@@ -348,6 +385,7 @@ function saveSession() {
         mapsUrl,
         costs: finalCosts,
         members: newMembers,
+        play,
       };
       syncSessionCostToPoll(sessions[idx]);
     }
@@ -366,6 +404,7 @@ function saveSession() {
         guestCount: m.guestCount || 0,
         noShowCount: m.noShowCount || 0,
       })),
+      ...(play ? { play } : {}),
       ...(tempSessionPollLink ? { pollId: tempSessionPollLink } : {}),
     };
     sessions.push(newSession);

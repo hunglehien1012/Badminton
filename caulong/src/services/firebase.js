@@ -36,12 +36,18 @@ function ensureFirebaseAuth() {
     let signingIn = false;
     let lastUser = null;
     const unsubscribe = fauth.onAuthStateChanged((user) => {
+      const wasAdmin = !!lastUser && lastUser.email === ADMIN_EMAIL;
       if (user) {
+        const isAdmin = user.email === ADMIN_EMAIL;
+        // Tab khác có thể đổi phiên dùng chung (thành ẩn danh, hoặc admin lại).
+        if (wasAdmin && !isAdmin) warnAdminSessionLost();
+        if (isAdmin) hideAdminExpiredBanner();
         lastUser = user;
         return finish(user);
       }
       if (settled) {
         logSessionLoss(lastUser);
+        if (wasAdmin) warnAdminSessionLost();
         // Phiên đã mất khi trang đang mở → bỏ kết quả cũ để lần gọi
         // ensureFirebaseAuth() sau đăng nhập lại thay vì tưởng vẫn còn phiên.
         unsubscribe();
@@ -69,6 +75,10 @@ function ensureFirebaseAuth() {
     });
   });
   return _authReadyPromise;
+}
+// Báo ngay khi mất phiên, không đợi đến lần lưu kế tiếp mới phát hiện.
+function warnAdminSessionLost() {
+  if (ls("hl_admin") && !IS_LOCAL_ENV) showAdminExpiredBanner();
 }
 // SDK tự đăng xuất mà không báo lý do. Thử làm mới token của phiên vừa mất để
 // phân biệt: máy chủ từ chối (có mã lỗi) hay chỉ dữ liệu trong trình duyệt bị xóa.
@@ -122,10 +132,12 @@ async function restoreAdminSession() {
   // Kết nối lại để database chắc chắn dùng token mới trước lệnh ghi kế tiếp.
   fdb.goOffline();
   fdb.goOnline();
-  document.getElementById("admin-expired-banner").hidden = true;
+  hideAdminExpiredBanner();
   // Gắn lại các listener đã bị Firebase thu hồi (không làm gì nếu còn sống).
   listenPolls();
+  await pushUnsyncedMembers();
   initMembersSync();
+  pushUnsyncedSessionCosts();
   return true;
 }
 

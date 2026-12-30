@@ -46,6 +46,7 @@ initMembersSync();
     return;
   }
   if (!isAdmin) initVoterLatest();
+  else pushUnsyncedSessionCosts();
 })();
 
 // ——— COPY COST SUMMARY (Detail tab: Tổng / Mỗi người / Vote ko đi) ———
@@ -80,6 +81,16 @@ function copyCostSummary(btn) {
   if (data.noShowMembers && data.noShowMembers.length) {
     lines.push("");
     data.noShowMembers.forEach((m) => lines.push(noShowMemberLine(m)));
+  }
+  if (data.leftEarly && data.leftEarly.length) {
+    lines.push("");
+    data.leftEarly.forEach((m) => {
+      const people = 1 + (m.extra || 0);
+      const count = m.leftCount < people ? m.leftCount + "/" + people + " " : "";
+      lines.push(
+        "* " + m.name + " " + count + "về " + m.leftAt + ": " + fmtKShort(m.amount),
+      );
+    });
   }
   const text = lines.join("\n");
   const done = function () {

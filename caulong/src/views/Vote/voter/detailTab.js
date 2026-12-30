@@ -32,8 +32,8 @@ function renderPollInfoTab(p) {
   // Cost summary: total + per-person, with a link that jumps to the Payment tab.
   const sc = p.sessionCost || computeSelfServeCost(p);
   if (sc && !sc.needsTieBreak) {
-    // If there's at least one no-show, "per player" shows the LOWEST amount
-    // among members who aren't no-show (they carry the reduced share of
+    // If there's at least one no-show or early leaver, "per player" shows the LOWEST amount
+    // among everyone else (they carry the reduced share of
     // non-court costs) instead of a flat average — closer to what most
     // paying members will actually owe. No no-shows → unchanged average
     // divided by the weighted headcount (includes "+N" guests folded into a
@@ -41,7 +41,7 @@ function renderPollInfoTab(p) {
     // uses — not the number of distinctly-named attendees, which undercounts
     // when guests are involved.
     const nonNoShowAmounts = (sc.members || [])
-      .filter((m) => !m.noShow)
+      .filter((m) => !m.noShow && !m.leftAt)
       .map((m) => m.amount);
     let perPersonAmt;
     if (
@@ -73,8 +73,11 @@ function renderPollInfoTab(p) {
         .filter((c) => isCourtFeeCost(c.name))
         .reduce((s, c) => s + (c.amount || 0), 0);
       const totalWeight = sc.splitCount || 0;
-      noShowAmt =
-        totalWeight > 0
+      // Split by time slot: a no-show pays the price of the whole booking.
+      const bySlot = (sc.costs || []).filter((c) => c.slots);
+      noShowAmt = bySlot.length
+        ? roundUpToThousand(bySlot.reduce((s, c) => s + c.perPerson, 0))
+        : totalWeight > 0
           ? Math.ceil(courtFeeTotal / totalWeight / 1000) * 1000
           : 0;
     }
@@ -84,6 +87,7 @@ function renderPollInfoTab(p) {
       total: sc.total,
       perPerson: perPersonAmt,
       noShowAmt,
+      leftEarly: (sc.members || []).filter((m) => m.leftAt),
       noShowMembers: (sc.members || [])
         .filter((m) => m.noShow)
         .map((m) => ({

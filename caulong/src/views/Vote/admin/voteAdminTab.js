@@ -22,13 +22,13 @@ const OPTION_PALETTE = [
   {
     bg: "var(--coral-l)",
     border: "var(--coral-m)",
-    text: "#712B13",
+    text: "var(--fg-712b13)",
     solid: "var(--coral)",
   },
   {
     bg: "var(--amber-l)",
     border: "var(--amber)",
-    text: "#633806",
+    text: "var(--fg-633806)",
     solid: "var(--amber)",
   },
   {

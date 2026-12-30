@@ -17,7 +17,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <!-- Bump every ?v= on each release, so browsers never mix cached old files with new ones (see README) -->
-<link rel="stylesheet" href="src/assets/styles.css?v=2">
+<script>
+  // Apply the saved theme before the page is painted (see src/layout/theme.js)
+  try { if (JSON.parse(localStorage.getItem("hl_theme")) === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+</script>
+<link rel="stylesheet" href="src/assets/styles.css?v=3">
 </head>
 <body>
 
@@ -37,6 +41,7 @@
       <button class="nav-tab" onclick="switchTab('vote')"><svg class="nav-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path></svg><span>Vote</span></button>
     </nav>
     <div style="display:flex;gap:6px;flex-shrink:0">
+      <button class="btn btn-ghost btn-sm theme-toggle" onclick="toggleTheme()"></button>
       <button class="btn btn-ghost btn-sm" onclick="backupData()" title="Backup data to JSON"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7368" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg><span>Backup</span></button>
       <button class="btn btn-ghost btn-sm" onclick="document.getElementById('restore-input').click()" title="Restore from JSON file"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7368" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 102.13-9.36L1 10"></path></svg><span>Restore</span></button>
       <input type="file" id="restore-input" accept=".json" style="display:none" onchange="restoreData(this)">
@@ -45,8 +50,8 @@
 </header>
 
 <div id="admin-expired-banner" class="no-print" role="alert" hidden>
-  <span>⚠️ Phiên admin đã hết hạn. Thay đổi thành viên chỉ được lưu trên máy này.</span>
-  <button class="btn btn-primary btn-sm" onclick="adminLogin()">Đăng nhập lại</button>
+  <span>⚠️ Phiên admin đã hết hạn. Thay đổi chỉ được lưu trên máy này cho đến khi bạn đăng nhập lại.</span>
+  <button class="btn btn-primary btn-sm" onclick="reloginFromBanner()">Đăng nhập lại</button>
 </div>
 
 <!-- ══════════════ TAB: BUỔI CHƠI ══════════════ -->
@@ -69,7 +74,8 @@
     </div>
   </div>
 
-  <div style="display:flex;justify-content:flex-end;margin-bottom:1rem">
+  <div style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:1rem">
+    <button class="btn btn-ghost" id="toggle-done-months" onclick="toggleDoneMonths()" hidden></button>
     <button class="btn btn-primary" onclick="openNewSession()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>New Session</span></button>
   </div>
 
@@ -80,25 +86,41 @@
 
 <!-- ══════════════ TAB: THÀNH VIÊN ══════════════ -->
 <div class="page" id="tab-members">
-  <div class="card">
-    <div class="card-hd">
-      <div class="card-hd-l"><div class="card-ico">👤</div><div><div class="card-title">Add Member</div><div class="card-sub">Fixed members are always included in costs</div></div></div>
-    </div>
-    <div class="card-bd">
-      <div class="input-row">
-        <input type="text" id="new-member-name" placeholder="Member name…" maxlength="30" autocomplete="off">
-        <select id="new-member-type" style="width:auto;flex-shrink:0">
-          <option value="fixed">⭐ Fixed</option>
-          <option value="casual">🚶 Casual</option>
-        </select>
-        <button class="btn btn-primary" onclick="addMember()" style="white-space:nowrap">+ Add</button>
-      </div>
-    </div>
-  </div>
+  <section class="lg-metrics">
+    <div><div class="lg-label">Roster</div><div class="lg-num" id="lg-total">0</div><div class="lg-sub" id="lg-split"></div></div>
+    <div><div class="lg-label">Pending debt</div><div class="lg-num owed" id="lg-owed">0₫</div><div class="lg-sub" id="lg-unpaid"></div></div>
+    <div><div class="lg-label">Collected</div><div class="lg-num paid" id="lg-paid">0₫</div><div class="lg-sub">From current members</div></div>
+  </section>
 
-  <div id="member-list-wrap">
-    <div class="empty-state"><div class="empty-icon">👥</div><div class="empty-text">No members yet.</div></div>
-  </div>
+  <div id="lg-pending"></div>
+
+  <section class="lg-strip">
+    <div class="lg-add">
+      <input type="text" id="new-member-name" placeholder="Add member name…" aria-label="New member name" maxlength="30" autocomplete="off">
+      <select id="new-member-type" aria-label="Member type">
+        <option value="fixed">Fixed</option>
+        <option value="casual">Casual</option>
+      </select>
+      <button type="button" class="lg-add-btn" onclick="addMember()">+ Add</button>
+    </div>
+    <div class="lg-filter">
+      <div class="lg-tabs" id="lg-tabs" role="group" aria-label="Filter members">
+        <button type="button" data-filter="all" onclick="setMemberFilter('all')">All</button>
+        <button type="button" data-filter="fixed" onclick="setMemberFilter('fixed')">Fixed</button>
+        <button type="button" data-filter="casual" onclick="setMemberFilter('casual')">Casual</button>
+        <button type="button" data-filter="unpaid" onclick="setMemberFilter('unpaid')">Unpaid</button>
+      </div>
+      <input type="text" id="lg-search" placeholder="Search name…" aria-label="Search members" autocomplete="off" oninput="renderMembers()">
+    </div>
+  </section>
+
+  <section class="lg-table-wrap">
+    <table class="lg-table">
+      <thead><tr><th>Member</th><th>Role</th><th class="r">Sessions</th><th class="r">Owed</th><th class="r">Paid</th><th class="r">Actions</th></tr></thead>
+      <tbody id="member-list-wrap"></tbody>
+    </table>
+    <div id="lg-empty" class="lg-empty" hidden></div>
+  </section>
 </div>
 
 <!-- ══════════════ TAB: XUẤT FILE ══════════════ -->
@@ -257,6 +279,10 @@
         <input type="text" id="ms-new-member-inline" placeholder="Add new name…" maxlength="30">
         <button class="btn btn-ghost btn-sm" onclick="addInlineMember()" style="white-space:nowrap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>Add</span></button>
       </div>
+      <hr class="divider">
+      <div class="card-title">Court price &amp; leaving early</div>
+      <div class="le-hint" style="margin-bottom:10px">Set the price per hour and who left early; the court fee is then split by time slot. Other costs stay the same.</div>
+      <div id="ms-left-early"></div>
     </div>
     <div class="modal-ft">
       <button class="btn btn-ghost" onclick="closeModal('modal-session')">Cancel</button>
@@ -396,6 +422,8 @@
     <span onclick="openMyHostedVotesModal()" style="font-size:13px;font-weight:600;color:var(--green);cursor:pointer">My hosted votes</span>
     &nbsp;·&nbsp;
     <span onclick="adminLogin()" style="font-size:13px;font-weight:600;color:var(--muted);cursor:pointer">Brian</span>
+    &nbsp;·&nbsp;
+    <span class="theme-toggle" onclick="toggleTheme()" style="font-size:13px;font-weight:600;color:var(--muted)"></span>
   </div>
 </div>
 
@@ -404,6 +432,7 @@
   <div class="card">
     <div class="host-view-hd">
       <span id="host-view-title">Manage your vote</span>
+      <span class="theme-toggle" onclick="toggleTheme()"></span>
     </div>
     <div class="card-bd" id="host-body">
       <div style="text-align:center;color:var(--muted);font-size:13px;padding:10px 0">Loading…</div>
@@ -420,61 +449,64 @@
      ══════════════════════════════════════════════════════════════════ -->
 
 <!-- 1. Constants: cấu hình cố định -->
-<script src="src/constants/config.js?v=2"></script>
+<script src="src/constants/config.js?v=3"></script>
 
 
 <!-- 2. Services: storage, firebase, device, backup -->
-<script src="src/services/storage.js?v=2"></script>
-<script src="src/services/firebase.js?v=2"></script>
-<script src="src/services/device.js?v=2"></script>
+<script src="src/services/storage.js?v=3"></script>
+<script src="src/services/firebase.js?v=3"></script>
+<script src="src/services/device.js?v=3"></script>
 
 <!-- 3. Utils: hàm bổ trợ thuần túy -->
-<script src="src/utils/name.js?v=2"></script>
-<script src="src/utils/helpers.js?v=2"></script>
-<script src="src/constants/avatars.js?v=2"></script>
+<script src="src/utils/name.js?v=3"></script>
+<script src="src/utils/helpers.js?v=3"></script>
+<script src="src/utils/playTime.js?v=3"></script>
+<script src="src/constants/avatars.js?v=3"></script>
 
 <!-- 4. Context: trạng thái toàn cục -->
-<script src="src/context/state.js?v=2"></script>
+<script src="src/context/state.js?v=3"></script>
 
 <!-- 5. Components: UI tái sử dụng (modal, toast, confirm) -->
-<script src="src/components/modal.js?v=2"></script>
-<script src="src/components/toast.js?v=2"></script>
-<script src="src/components/confirmDialog.js?v=2"></script>
+<script src="src/components/modal.js?v=3"></script>
+<script src="src/components/toast.js?v=3"></script>
+<script src="src/components/confirmDialog.js?v=3"></script>
+<script src="src/components/leftEarly.js?v=3"></script>
 
 <!-- 6. Layout: điều hướng tab -->
-<script src="src/layout/tabs.js?v=2"></script>
+<script src="src/layout/tabs.js?v=3"></script>
+<script src="src/layout/theme.js?v=3"></script>
 
 <!-- 7. Views/Features -->
 <!-- Members -->
-<script src="src/views/Members/members.js?v=2"></script>
+<script src="src/views/Members/members.js?v=3"></script>
 <!-- Sessions -->
-<script src="src/views/Sessions/costCalc.js?v=2"></script>
-<script src="src/views/Sessions/sessionPollSync.js?v=2"></script>
-<script src="src/views/Sessions/sessionText.js?v=2"></script>
-<script src="src/views/Sessions/sessionList.js?v=2"></script>
-<script src="src/views/Sessions/sessionModal.js?v=2"></script>
-<script src="src/views/Sessions/sessionDetail.js?v=2"></script>
+<script src="src/views/Sessions/costCalc.js?v=3"></script>
+<script src="src/views/Sessions/sessionPollSync.js?v=3"></script>
+<script src="src/views/Sessions/sessionText.js?v=3"></script>
+<script src="src/views/Sessions/sessionList.js?v=3"></script>
+<script src="src/views/Sessions/sessionModal.js?v=3"></script>
+<script src="src/views/Sessions/sessionDetail.js?v=3"></script>
 <!-- Vote -->
-<script src="src/views/Vote/i18n.js?v=2"></script>
-<script src="src/views/Vote/admin/voteAdminTab.js?v=2"></script>
-<script src="src/views/Vote/admin/pollEditor.js?v=2"></script>
-<script src="src/views/Vote/admin/adminActions.js?v=2"></script>
-<script src="src/views/Vote/admin/messengerImport.js?v=2"></script>
-<script src="src/views/Vote/voter/voterPage.js?v=2"></script>
-<script src="src/views/Vote/hosting/selfServe.js?v=2"></script>
-<script src="src/views/Vote/activityLog.js?v=2"></script>
-<script src="src/views/Vote/admin/adminRateLimit.js?v=2"></script>
-<script src="src/views/Vote/voter/detailTab.js?v=2"></script>
-<script src="src/views/Vote/voter/participantsTab.js?v=2"></script>
-<script src="src/views/Vote/voter/paymentTab.js?v=2"></script>
-<script src="src/views/Vote/voter/voterIdentity.js?v=2"></script>
-<script src="src/views/Vote/voter/voterAvatar.js?v=2"></script>
+<script src="src/views/Vote/i18n.js?v=3"></script>
+<script src="src/views/Vote/admin/voteAdminTab.js?v=3"></script>
+<script src="src/views/Vote/admin/pollEditor.js?v=3"></script>
+<script src="src/views/Vote/admin/adminActions.js?v=3"></script>
+<script src="src/views/Vote/admin/messengerImport.js?v=3"></script>
+<script src="src/views/Vote/voter/voterPage.js?v=3"></script>
+<script src="src/views/Vote/hosting/selfServe.js?v=3"></script>
+<script src="src/views/Vote/activityLog.js?v=3"></script>
+<script src="src/views/Vote/admin/adminRateLimit.js?v=3"></script>
+<script src="src/views/Vote/voter/detailTab.js?v=3"></script>
+<script src="src/views/Vote/voter/participantsTab.js?v=3"></script>
+<script src="src/views/Vote/voter/paymentTab.js?v=3"></script>
+<script src="src/views/Vote/voter/voterIdentity.js?v=3"></script>
+<script src="src/views/Vote/voter/voterAvatar.js?v=3"></script>
 <!-- Export -->
-<script src="src/services/backup.js?v=2"></script>
-<script src="src/views/Export/exportPage.js?v=2"></script>
-<script src="src/views/Export/exportImage.js?v=2"></script>
+<script src="src/services/backup.js?v=3"></script>
+<script src="src/views/Export/exportPage.js?v=3"></script>
+<script src="src/views/Export/exportImage.js?v=3"></script>
 
 <!-- 8. Bảo vệ + Khởi tạo (LUÔN cuối cùng) -->
-<script src="src/utils/protection.js?v=2"></script>
-<script src="src/main.js?v=2"></script>
+<script src="src/utils/protection.js?v=3"></script>
+<script src="src/main.js?v=3"></script>
 </body></html>
