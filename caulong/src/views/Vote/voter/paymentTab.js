@@ -147,6 +147,17 @@ function costIcon(name) {
   }
   return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"></circle></svg>`;
 }
+// Vote attendees in the shape splitCourtByTime() takes. With a cost given,
+// people exempt from it count as 0.
+function votePlayers(poll, attendees, cost) {
+  const exempt = (cost && cost.exempt) || [];
+  return attendees.map((a) => ({
+    key: a.nameKey,
+    name: a.name,
+    weight: exempt.includes(a.nameKey) ? 0 : a.weight,
+    noShow: (poll.noShows || {})[a.nameKey] || 0,
+  }));
+}
 function computeSelfServeCost(poll) {
   const costs = (poll.costs || []).filter((c) => c.name || c.amount > 0);
   if (costs.length === 0) return null;
@@ -183,7 +194,14 @@ function computeSelfServeCost(poll) {
   const costDenoms = costs.map((c) =>
     attendees.reduce((s, a) => s + weightFor(a, c), 0),
   );
+  // People and weights of one court-fee line, for the split by time slot.
+  const courtSplits = costs.map((c) =>
+    isCourtFeeCost(c.name)
+      ? splitCourtByTime(poll.play, votePlayers(poll, attendees, c))
+      : null,
+  );
   const costLines = costs.map((c, idx) => {
+    const split = courtSplits[idx];
     const isCourt = isCourtFeeCost(c.name);
     const lineNames = attendees
       .filter((a) => weightFor(a, c) > 0)
@@ -201,7 +219,13 @@ function computeSelfServeCost(poll) {
       name: c.name || "Cost",
       emoji: c.emoji || "🗒️",
       amount: c.amount || 0,
-      perPerson: denom > 0 ? (c.amount || 0) / denom : 0,
+      // With early leavers, /person is the price for staying the whole time.
+      perPerson: split
+        ? (c.amount || 0) * split.fullShare
+        : denom > 0
+          ? (c.amount || 0) / denom
+          : 0,
+      ...(split ? { slots: slotAmounts(split, c.amount || 0) } : {}),
       names: lineNames,
     };
   });
@@ -209,6 +233,10 @@ function computeSelfServeCost(poll) {
   const members = attendees.map((a) => {
     let amount = 0;
     costs.forEach((c, idx) => {
+      if (courtSplits[idx]) {
+        amount += (c.amount || 0) * courtSplits[idx].shares[a.nameKey];
+        return;
+      }
       const w = weightFor(a, c);
       const denom = costDenoms[idx];
       if (w > 0 && denom > 0) {
@@ -219,12 +247,15 @@ function computeSelfServeCost(poll) {
       name: a.name,
       nameKey: a.nameKey,
       avatar: a.avatar || defaultAvatarFor(a.name) || null,
-      amount: Math.ceil(amount / 1000) * 1000,
+      amount: validEarly(poll.play).length
+        ? roundUpToThousand(amount)
+        : Math.ceil(amount / 1000) * 1000,
       paid: !!paidMap[a.nameKey],
       noShow: !!noShows[a.nameKey],
       extra: a.extra || 0,
       weight: a.weight || 1,
       noShowCount: noShows[a.nameKey] || 0,
+      ...leftInfo(poll.play, votePlayers(poll, [a])[0]),
       absent: a.weight === a.extra && a.extra > 0,
     };
   });
@@ -295,7 +326,16 @@ function renderPaymentTab(p) {
         </div>
         <div class="cost-card-amount">${fmt(c.amount)}</div>
       </div>
-      <div class="cost-card-detail"><span class="cost-card-names">${namesParts.length ? namesParts.join(", ") : t("unassigned")}</span><span class="cost-card-per-person">${fmt(c.perPerson)}${t("perPerson")}</span></div>
+      <div class="cost-card-detail"><span class="cost-card-names">${namesParts.length ? namesParts.join(", ") : t("unassigned")}</span>${
+        c.slots
+          ? c.slots
+              .map(
+                (s) =>
+                  `<span class="cost-card-per-person">${esc(s.label)}: ${s.courts} ${t("courtsUsed")}, ${s.people} ${t("peopleCount")} · ${fmt(s.perPerson)}${t("perPerson")}</span>`,
+              )
+              .join("")
+          : `<span class="cost-card-per-person">${fmt(c.perPerson)}${t("perPerson")}</span>`
+      }</div>
     </div>`;
       },
     )
@@ -331,7 +371,7 @@ function renderPaymentTab(p) {
       <div class="avatar" style="${avatarStyle}">${m.avatar ? `<img src="${esc(m.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : initials(m.name)}</div>
       <div style="flex:1;min-width:0">
         <div class="pi-name-row">
-          <span class="pi-name" style="${nameStyle}" ${absentClick}>${esc(m.name)}</span>${countLabel}${noShowLabel}
+          <span class="pi-name" style="${nameStyle}" ${absentClick}>${esc(m.name)}</span>${countLabel}${noShowLabel}${leftSuffix(m, m.weight || 1 + (m.extra || 0))}
         </div>
         <div class="pi-detail ${m.paid ? "paid-detail" : ""}">${m.paid ? t("paidStatus") : t("owes") + ` <span class="pi-debt-amount">${fmt(m.amount)}</span>`}</div>
       </div>

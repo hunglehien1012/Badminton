@@ -25,13 +25,16 @@ caulong_stg/
 │   ├── utils/               # Hàm bổ trợ thuần túy
 │   │   ├── helpers.js       # uid, fmt, esc, fmtDate, autoK…
 │   │   ├── name.js          # Chuẩn hóa tên, chặn tên cấm
+│   │   ├── playTime.js      # Giá sân theo giờ, chia tiền sân khi có người về sớm
 │   │   └── protection.js    # Bản quyền, chặn chuột phải/DevTools
 │   ├── components/          # UI nhỏ, tái sử dụng
 │   │   ├── modal.js
 │   │   ├── toast.js
+│   │   ├── leftEarly.js     # Mục "Court price & leaving early" (trang quản lý vote + form buổi chơi)
 │   │   └── confirmDialog.js
 │   ├── layout/
-│   │   └── tabs.js          # Điều hướng tab (Sessions/Members/Export/Vote)
+│   │   ├── tabs.js          # Điều hướng tab (Sessions/Members/Export/Vote)
+│   │   └── theme.js         # Chuyển giao diện sáng / tối (màu nằm trong styles.css)
 │   ├── views/               # Gom theo TÍNH NĂNG (Feature-based)
 │   │   ├── Sessions/        # Buổi chơi
 │   │   │   ├── sessionList.js      # Danh sách + thống kê
@@ -96,10 +99,10 @@ npx serve .
 
 ## Cập nhật website
 
-GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 2 lên 3 (chạy trong thư mục `caulong`):
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 3 lên 4 (chạy trong thư mục `caulong`):
 
 ```bash
-perl -pi -e 's/\?v=2"/?v=3"/g' index.html
+perl -pi -e 's/\?v=3"/?v=4"/g' index.html
 ```
 
 ## Lộ trình nâng cấp (gợi ý)

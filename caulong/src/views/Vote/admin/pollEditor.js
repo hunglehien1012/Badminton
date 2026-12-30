@@ -337,7 +337,13 @@ function togglePollStatus(pid) {
   if (!p || !fbReady()) return;
   fdb
     .ref(POLLS_ROOT + "/" + pid + "/status")
-    .set(p.status === "open" ? "closed" : "open");
+    .set(p.status === "open" ? "closed" : "open")
+    .catch((err) => {
+      console.error(err);
+      showToast(
+        "Error: " + (err && err.message ? err.message : "couldn't connect"),
+      );
+    });
 }
 async function deletePoll(pid) {
   if (

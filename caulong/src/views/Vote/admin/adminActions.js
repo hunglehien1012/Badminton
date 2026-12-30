@@ -193,6 +193,7 @@ function renderPollList() {
         <div class="vp-group-buttons">
           <button class="btn btn-ghost btn-sm" onclick="copyPollLink('${pid}')">${ICON_LINK}<span>Link</span></button>
           <button class="btn btn-ghost btn-sm" onclick="editPoll('${pid}')">${ICON_EDIT}<span>Edit</span></button>
+          <button class="btn btn-ghost btn-sm" onclick="location.href='?manage=${pid}'" title="Edit title, costs and no-shows, whoever the organizer is">${ICON_EDIT}<span>Costs &amp; no-shows</span></button>
           <button class="btn btn-ghost btn-sm" onclick="togglePollStatus('${pid}')">${ICON_LOCK}<span>${open ? "Close" : "Reopen"}</span></button>
           ${linkSelect}
         </div>
@@ -310,6 +311,18 @@ function createSessionFromPoll(pid) {
   tempCosts.forEach((c) => (c.memberIds = [...incIds]));
   renderCostLines();
   renderModalMembers();
+  // Early leavers too: the vote keys them by name, a session by member id.
+  startSessionLeftEarly(
+    p.play && {
+      ...p.play,
+      early: (p.play.early || [])
+        .map((e) => ({
+          ...e,
+          key: (tempMembers.find((m) => m.included && nameKey(m.name) === e.key) || {}).id,
+        }))
+        .filter((e) => e.key),
+    },
+  );
   openModal("modal-session");
 }
 

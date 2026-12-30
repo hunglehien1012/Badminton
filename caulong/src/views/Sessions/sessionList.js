@@ -1,4 +1,16 @@
 // ─── SESSIONS TAB ─────────────────────────────────────────────────
+// Everyone who owes something has paid. Deliberately not "outstanding === 0":
+// each share is rounded, so a fully paid session can be a few thousand off.
+function isSessionPaid(s) {
+  const owing = s.members.filter((m) => calcMemberAmount(s, m.id) > 0);
+  const hasCosts = s.costs.some((c) => c.amount > 0);
+  return owing.length ? owing.every((m) => m.paid) : !hasCosts;
+}
+function toggleDoneMonths() {
+  hideDoneMonths = !hideDoneMonths;
+  ss("hl_hide_done_months", hideDoneMonths);
+  renderSessions();
+}
 function renderSessions() {
   // Global stats
   let collected = 0,
@@ -15,6 +27,8 @@ function renderSessions() {
   document.getElementById("s-pending").textContent = fmtK(pending);
 
   const list = document.getElementById("session-list");
+  const doneBtn = document.getElementById("toggle-done-months");
+  doneBtn.hidden = true;
   if (sessions.length === 0) {
     list.innerHTML =
       '<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-text">No sessions yet.<br>Click "+ New Session" to get started.</div></div>';
@@ -32,6 +46,7 @@ function renderSessions() {
   });
 
   let html = "";
+  let doneCount = 0;
   const monthKeys = Object.keys(groups).sort((a, b) => b.localeCompare(a));
   const now = new Date();
   const thisMonthKey =
@@ -56,7 +71,12 @@ function renderSessions() {
       });
     });
     const mPending = mTotal - mPaid;
-    const allDone = mPending === 0 && mTotal > 0;
+    const allDone = mTotal > 0 && groupSessions.every(isSessionPaid);
+    // The current month always stays visible: more sessions may still come.
+    if (allDone && !isCurrentMonth) {
+      doneCount++;
+      if (hideDoneMonths) return;
+    }
 
     // Collapsed by default except current month — but respect the user's own expand/collapse choice if they already set one
     if (!(key in monthCollapseState)) monthCollapseState[key] = !isCurrentMonth;
@@ -118,7 +138,12 @@ function renderSessions() {
     html += `</div></div>`;
   });
 
-  list.innerHTML = html;
+  doneBtn.hidden = doneCount === 0;
+  doneBtn.textContent = `${hideDoneMonths ? "Show" : "Hide"} completed months (${doneCount})`;
+  doneBtn.setAttribute("aria-pressed", String(hideDoneMonths));
+  list.innerHTML =
+    html ||
+    '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-text">All months are completed and hidden.</div></div>';
 }
 
 function toggleMonth(key) {

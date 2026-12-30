@@ -84,6 +84,11 @@ function formatDuration(ms) {
   return parts.join(" ") || "0s";
 }
 
+function isWrongCodeError(e) {
+  return /wrong-password|invalid-(login-)?credential|missing-password|user-not-found/i.test(
+    (e && e.code) || "",
+  );
+}
 // Call with no `code` to just check whether this IP is currently gated (locked/banned)
 // without recording an attempt. Call with a `code` to actually submit an admin-code attempt.
 async function evaluateAdminAttempt(code) {
@@ -120,6 +125,8 @@ async function evaluateAdminAttempt(code) {
   // Mật khẩu thật được kiểm tra bởi Firebase Auth (server-side), không phải
   // so sánh chuỗi ở client — người mở DevTools không thể tự cấp quyền admin
   // cho mình được nữa vì Firebase sẽ từ chối nếu sai mật khẩu thật.
+  // Chỉ tính là nhập sai khi máy chủ nói mã sai. Mất mạng hay Firebase bận thì
+  // chưa biết đúng hay sai → báo lỗi, không cộng lượt để tránh khóa oan.
   let authOk = false;
   if (fbReady()) {
     try {
@@ -127,11 +134,19 @@ async function evaluateAdminAttempt(code) {
       await fauth.signInWithEmailAndPassword(ADMIN_EMAIL, code);
       authOk = true;
     } catch (e) {
-      authOk = false;
+      if (!isWrongCodeError(e)) {
+        console.error("Admin sign-in failed", e);
+        return {
+          ok: false,
+          message:
+            e && e.code === "auth/too-many-requests"
+              ? "Too many sign-in attempts. Please try again later."
+              : "Couldn't reach the server. Check your connection and try again.",
+        };
+      }
     }
   } else {
-    // Không có Firebase → không thể xác thực an toàn, coi như sai.
-    authOk = false;
+    return { ok: false, message: "Couldn't reach the server. Reload the page and try again." };
   }
 
   if (authOk) {

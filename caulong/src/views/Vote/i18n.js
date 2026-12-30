@@ -57,6 +57,9 @@ const VOTER_STRINGS = {
   members: { en: "Members", vi: "Thành viên" },
   noMembers: { en: "No members yet.", vi: "Chưa có thành viên." },
   costItem: { en: "Cost item", vi: "Khoản chi" },
+  leftAt: { en: "left", vi: "về" },
+  courtsUsed: { en: "court(s)", vi: "sân" },
+  peopleCount: { en: "people", vi: "người" },
   perPerson: { en: "/person", vi: "/người" },
   unassigned: { en: "Unassigned", vi: "Chưa gán" },
   absent: { en: "Absent", vi: "Vắng mặt" },
@@ -197,12 +200,18 @@ function renderDetailVoteTab(s, sid) {
       const m = s.members.find((m) => m.id === id) || { name: id };
       return m.name;
     });
+    const split = sessionCourtSplit(s, c);
     const perPerson =
       c.memberIds.length > 0 ? c.amount / c.memberIds.length : 0;
+    const rate = split
+      ? slotAmounts(split, c.amount)
+          .map((x) => `<br>${x.label}: ${fmt(x.perPerson)}/person (${x.people})`)
+          .join("")
+      : ` · ${fmt(perPerson)}/person`;
     html += `<div class="cost-line">
       <span class="cost-line-emoji">${c.emoji || "🗒️"}</span>
       <div style="flex:1"><div class="cost-line-name">${esc(c.name || "Khoản chi")}</div>
-        <div style="font-size:11px;color:var(--muted);margin-top:2px">${names.length > 0 ? names.map(esc).join(", ") : "Unassigned"} · ${fmt(perPerson)}/person</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${names.length > 0 ? names.map(esc).join(", ") : "Unassigned"}${rate}</div>
       </div>
       <div class="cost-amount">${fmt(c.amount)}</div>
     </div>`;
@@ -220,7 +229,7 @@ function renderDetailVoteTab(s, sid) {
       const amt = calcMemberAmount(s, m.id);
       html += `<div class="player-item" style="margin-bottom:6px">
         <div class="avatar">${initials(m.name)}</div>
-        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}</div><div class="pi-detail">Owes ${fmt(amt)}</div></div>
+        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}</div><div class="pi-detail">Owes ${fmt(amt)}</div></div>
         <div class="pi-actions">
           <button class="btn-pay-toggle" onclick="togglePaid('${sid}','${m.id}')">✓ Paid</button>
         </div>
@@ -233,7 +242,7 @@ function renderDetailVoteTab(s, sid) {
       const amt = calcMemberAmount(s, m.id);
       html += `<div class="player-item paid-item" style="margin-bottom:6px">
         <div class="avatar av-paid">${initials(m.name)}</div>
-        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}</div><div class="pi-detail paid-detail">Paid ${fmt(amt)}</div></div>
+        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}</div><div class="pi-detail paid-detail">Paid ${fmt(amt)}</div></div>
         <div class="pi-actions">
           <span class="badge-paid-sm">Paid</span>
           <button class="btn-undo-pay" onclick="togglePaid('${sid}','${m.id}')">Undo</button>
@@ -251,6 +260,13 @@ function guestSuffix(m) {
   const n = m && m.guestCount ? m.guestCount : 0;
   if (!n) return "";
   return ` <span class="badge-pill badge-blue" style="font-size:9px;margin-left:4px;vertical-align:middle">+${n}</span>`;
+}
+
+// "left 09:30" next to a name; "1 left 09:30" when only part of a group did.
+function leftSuffix(info, weight) {
+  if (!info.leftAt) return "";
+  const count = info.leftCount < weight ? info.leftCount + " " : "";
+  return ` <span class="pi-noshow">· ${count}${t("leftAt")} ${info.leftAt}</span>`;
 }
 
 function openDetail(sid) {

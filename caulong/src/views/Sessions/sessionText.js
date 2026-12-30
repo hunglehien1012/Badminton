@@ -27,11 +27,15 @@ function buildSessionText(s) {
     if (noShow > 0) {
       suffix = noShow >= weight ? " (ko đi)" : ` (${noShow} ko đi)`;
     }
-    return { namePart, amt, suffix, hasNoShow: noShow > 0 };
+    const { leftAt, leftCount } = sessionLeftInfo(s, m.id);
+    if (leftAt) {
+      suffix += leftCount >= weight ? ` (về ${leftAt})` : ` (${leftCount} về ${leftAt})`;
+    }
+    return { namePart, amt, suffix, hasNote: suffix !== "" };
   });
 
   // Group members by amount, preserving first-appearance order.
-  // Members with no-show annotations get their own line (not grouped with
+  // Members with an annotation (no-show, left early) get their own line (not grouped with
   // clean members) so the annotation stays clear.
   const amtOrder = []; // ordered unique amounts (first-seen)
   const byAmt = {};    // amt -> { clean: [], annotated: [] }
@@ -40,7 +44,7 @@ function buildSessionText(s) {
       byAmt[e.amt] = { clean: [], annotated: [] };
       amtOrder.push(e.amt);
     }
-    (e.hasNoShow ? byAmt[e.amt].annotated : byAmt[e.amt].clean).push(e);
+    (e.hasNote ? byAmt[e.amt].annotated : byAmt[e.amt].clean).push(e);
   });
 
   const lines = [];

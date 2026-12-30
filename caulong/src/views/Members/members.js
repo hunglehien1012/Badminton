@@ -8,24 +8,48 @@
 // problem before.
 async function saveMembers() {
   ss("hl_members", members);
+  ss("hl_unsynced_members", true); // cleared once Firebase has accepted them
   if (!fbReady()) return;
   // Also waits for sign-in to settle, so the write can't race it.
   if (await isAdminSessionExpired()) {
     showAdminExpiredBanner();
-    return; // already saved locally; pushed by initMembersSync() after re-login
+    return; // already saved locally; pushed by restoreAdminSession()
   }
   const obj = {};
   members.forEach((m) => (obj[m.id] = m));
   try {
     await fdb.ref(MEMBERS_ROOT).set(obj);
+    ss("hl_unsynced_members", false);
     console.log("[name-picker] saveMembers(): pushed", members.length, "member(s) to", MEMBERS_ROOT);
   } catch (err) {
     console.error("[name-picker] saveMembers(): FAILED to write to", MEMBERS_ROOT, "—", err);
     showToast("Couldn't sync members to Firebase — check Firebase Rules (see console)");
   }
 }
+// Sends member edits made while logged out, right after logging in again.
+async function pushUnsyncedMembers() {
+  if (!ls("hl_unsynced_members")) return;
+  try {
+    // Keep people who asked to join in the meantime: saving replaces the list.
+    const snap = await fdb.ref(MEMBERS_ROOT).once("value");
+    Object.values(snap.val() || {}).forEach((rm) => {
+      if (rm.pending && !members.some((m) => m.id === rm.id)) members.push(rm);
+    });
+  } catch (err) {
+    console.error("Couldn't read members before saving", err);
+    return; // still marked as unsynced
+  }
+  await saveMembers();
+}
 function showAdminExpiredBanner() {
   document.getElementById("admin-expired-banner").hidden = false;
+}
+function hideAdminExpiredBanner() {
+  document.getElementById("admin-expired-banner").hidden = true;
+}
+// Banner button: logs in without a reload, so an open form keeps its contents.
+async function reloginFromBanner() {
+  if (await restoreAdminSession()) showToast("Đã đăng nhập lại");
 }
 let _membersSyncStarted = false;
 let _adminInitialSyncDone = false; // ensures the admin-device auto-push (see initMembersSync) only runs once per page load
@@ -120,49 +144,71 @@ async function deleteMember(id) {
   showToast("Deleted");
 }
 
+let memberFilter = "all"; // all | fixed | casual | unpaid
+function setMemberFilter(filter) {
+  memberFilter = filter;
+  renderMembers();
+}
 function renderMembers() {
-  const wrap = document.getElementById("member-list-wrap");
+  const set = (id, text) => (document.getElementById(id).textContent = text);
   const pending = members.filter((m) => m.pending);
-  if (members.length === 0) {
-    wrap.innerHTML =
-      '<div class="empty-state"><div class="empty-icon">👥</div><div class="empty-text">No members yet.</div></div>';
-    return;
-  }
-  const fixed = members.filter(
-    (m) => !m.pending && (m.type === "fixed" || m.type === undefined),
+  document.getElementById("lg-pending").innerHTML = pending.length
+    ? `<div class="lg-label">Pending approval (${pending.length})</div>` +
+      pending.map(pendingMemberRow).join("")
+    : "";
+
+  // Fixed members first, each group in the order they were added.
+  const isFixed = (m) => m.type !== "casual";
+  const roster = members
+    .filter((m) => !m.pending)
+    .map((m) => ({ ...m, fixed: isFixed(m), ...memberTotals(m.id) }))
+    .sort((a, b) => b.fixed - a.fixed);
+  const sum = (key) => roster.reduce((total, m) => total + m[key], 0);
+  const fixedCount = roster.filter((m) => m.fixed).length;
+  const unpaidCount = roster.filter((m) => m.owed > 0).length;
+  set("lg-total", roster.length);
+  set("lg-split", `${fixedCount} fixed · ${roster.length - fixedCount} casual`);
+  set("lg-owed", fmt(sum("owed")));
+  set("lg-unpaid", `${unpaidCount} unpaid`);
+  set("lg-paid", fmt(sum("paid")));
+
+  document.querySelectorAll("#lg-tabs button").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.filter === memberFilter));
+  });
+  const query = stripDiacritics(
+    document.getElementById("lg-search").value.trim(),
+  ).toLowerCase();
+  const rows = roster.filter(
+    (m) =>
+      stripDiacritics(m.name).toLowerCase().includes(query) &&
+      (memberFilter === "all" ||
+        (memberFilter === "fixed" && m.fixed) ||
+        (memberFilter === "casual" && !m.fixed) ||
+        (memberFilter === "unpaid" && m.owed > 0)),
   );
-  const casual = members.filter((m) => !m.pending && m.type === "casual");
-  let html = "";
-  if (pending.length > 0) {
-    html += `<div class="sec-label" style="margin-bottom:8px">⏳ Pending approval <span class="count-bubble">${pending.length}</span></div>`;
-    html += pending.map((m) => pendingMemberRow(m)).join("");
-  }
-  if (fixed.length > 0) {
-    html += `<div class="sec-label" style="margin-bottom:8px">⭐ Fixed <span class="count-bubble">${fixed.length}</span></div>`;
-    html += fixed.map((m) => memberRow(m)).join("");
-  }
-  if (casual.length > 0) {
-    html += `<div class="sec-label" style="margin:12px 0 8px">🚶 Casual <span class="count-bubble">${casual.length}</span></div>`;
-    html += casual.map((m) => memberRow(m)).join("");
-  }
-  wrap.innerHTML = html;
+  document.getElementById("member-list-wrap").innerHTML = rows
+    .map(memberRow)
+    .join("");
+  const empty = document.getElementById("lg-empty");
+  empty.hidden = rows.length > 0;
+  empty.textContent = roster.length
+    ? "No members match your current filter."
+    : "No members yet.";
 }
 
 function memberRow(m) {
-  const isFixed = m.type !== "casual";
-  const debt = memberDebt(m.id);
-  return `<div class="player-item" style="margin-bottom:7px">
-    <div class="avatar" style="${isFixed ? "background:var(--amber-l);color:var(--amber)" : ""}">${initials(m.name)}</div>
-    <div style="flex:1">
-      <div class="pi-name">${esc(m.name)}
-        <span class="badge-pill ${isFixed ? "badge-amber" : "badge-blue"}" style="margin-left:6px;font-size:10px">${isFixed ? "⭐ Fixed" : "🚶 Casual"}</span>
-      </div>
-      <div class="pi-detail">${memberStats(m.id)}</div>
-    </div>
-    ${debt > 0 ? `<button class="btn btn-green btn-xs" onclick="markMemberPaidAll('${m.id}')" title="Mark Paid in every unpaid session" style="margin-right:4px;white-space:nowrap">✓ Mark All Paid</button>` : ""}
-    <button class="btn btn-ghost btn-xs" onclick="toggleMemberType('${m.id}')" title="Change type" style="margin-right:4px">Change</button>
-    <button class="btn-icon" onclick="deleteMember('${m.id}')" title="Delete">×</button>
-  </div>`;
+  return `<tr>
+    <td class="lg-name"><span class="lg-dot ${m.owed > 0 ? "owed" : ""}"></span>${esc(m.name)}</td>
+    <td class="lg-role"><span class="lg-badge ${m.fixed ? "fixed" : "casual"}">${m.fixed ? "Fixed" : "Casual"}</span></td>
+    <td class="r" data-label="Sessions">${m.played}</td>
+    <td class="r ${m.owed > 0 ? "lg-owed" : "lg-zero"}" data-label="Owed">${fmt(m.owed)}</td>
+    <td class="r" data-label="Paid">${fmt(m.paid)}</td>
+    <td class="r lg-actions">
+      ${m.owed > 0 ? `<button type="button" class="lg-settle" onclick="markMemberPaidAll('${m.id}')" title="Mark paid in every unpaid session">Settle</button>` : `<span class="lg-cleared">${m.played ? "Cleared" : ""}</span>`}
+      <button type="button" class="lg-swap" onclick="toggleMemberType('${m.id}')" title="Change to ${m.fixed ? "Casual" : "Fixed"}">Swap</button>
+      <button type="button" class="lg-del" onclick="deleteMember('${m.id}')" aria-label="Delete ${esc(m.name)}">✕</button>
+    </td>
+  </tr>`;
 }
 
 function pendingMemberRow(m) {
@@ -250,25 +296,22 @@ async function markMemberPaidAll(mid) {
   );
 }
 
-function memberStats(mid) {
-  let sessions_played = 0,
-    total_debt = 0,
-    total_paid = 0;
+function memberTotals(mid) {
+  let played = 0,
+    owed = 0,
+    paid = 0;
   sessions.forEach((s) => {
     const p = s.members.find((m) => m.id === mid);
     if (!p) return;
-    sessions_played++;
+    played++;
     const amt = calcMemberAmount(s, mid);
-    if (p.paid) total_paid += amt;
-    else total_debt += amt;
+    if (p.paid) paid += amt;
+    else owed += amt;
   });
-  if (sessions_played === 0) return "No sessions played";
-  return (
-    sessions_played +
-    " sessions · Owed: " +
-    fmt(total_debt) +
-    " · Paid: " +
-    fmt(total_paid)
-  );
+  return { played, owed, paid };
 }
-
+function memberStats(mid) {
+  const { played, owed, paid } = memberTotals(mid);
+  if (played === 0) return "No sessions played";
+  return played + " sessions · Owed: " + fmt(owed) + " · Paid: " + fmt(paid);
+}
