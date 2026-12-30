@@ -415,7 +415,7 @@ function saveSession() {
       members: includedMembers.map((m) => ({
         id: m.id,
         name: m.name,
-        paid: false,
+        paid: !!m.paid, // set when created from a vote
         guestCount: m.guestCount || 0,
         noShowCount: m.noShowCount || 0,
       })),
@@ -429,7 +429,7 @@ function saveSession() {
 
   saveSessions();
   closeModal("modal-session");
-  renderSessions();
+  refreshSessionViews();
   showToast(editingSessionId ? "Session updated" : "New session created");
 }
 

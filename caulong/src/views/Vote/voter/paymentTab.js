@@ -27,77 +27,62 @@ const GUEST_OPTION_RE = /^\+(\d+)(?:\s+(.+))?$/;
 function isGuestOptionLabel(label) {
   return GUEST_OPTION_RE.test((label || "").trim());
 }
-// For every "main" (non-"+N", non-"Can't make it") option, work out its
-// attendee list and total headcount — same math renderParticipantsTab uses
-// to show "T2 14/07 · 5", just returned as data instead of markup.
-function computeOptionAttendance(poll) {
-  const groups = pollVotesByOption(poll);
-  const allVotes = Array.from(new Set(groups.flatMap((g) => g.votes)));
-  const mainGroups = groups.filter(
-    (g) => g.id !== "out" && !isGuestOptionLabel(g.label),
-  );
-  const guestGroups = groups.filter((g) => isGuestOptionLabel(g.label));
-
-  const guestMeta = {};
-  guestGroups.forEach((g) => {
-    const m = GUEST_OPTION_RE.exec(g.label.trim());
-    const amount = parseInt(m[1], 10) || 0;
+// Who takes part under each "main" (non-"+N") option of pollVotesByOption():
+// people who picked it, plus people who only sent guests to it (absent).
+// "+2 T2" brings 2 guests to the main option whose label contains "T2"; a bare
+// "+2" goes to the first one. Guests never go to "Can't make it" (id "out").
+// Shared by the Participants and Payment tabs so their totals always agree.
+function attendanceByOption(groups) {
+  const mainGroups = groups.filter((g) => !isGuestOptionLabel(g.label));
+  const going = mainGroups.filter((g) => g.id !== "out");
+  const guestMeta = {}; // guest option id -> { amount, mainId }
+  groups.forEach((g) => {
+    const m = GUEST_OPTION_RE.exec((g.label || "").trim());
+    if (!m || !going.length) return;
     const suffix = (m[2] || "").trim().toLowerCase();
-    let mainId = null;
-    if (suffix) {
-      const match = mainGroups.find((mg) =>
-        mg.label.toLowerCase().includes(suffix),
-      );
-      if (match) mainId = match.id;
-    }
-    if (!mainId && mainGroups.length) mainId = mainGroups[0].id;
-    guestMeta[g.id] = { amount, mainId };
+    const match =
+      suffix && going.find((mg) => mg.label.toLowerCase().includes(suffix));
+    guestMeta[g.id] = {
+      amount: parseInt(m[1], 10) || 0,
+      mainId: (match || going[0]).id,
+    };
   });
-  const guestExtraForMain = (v, mainId) => {
-    let extra = 0;
-    voteChoices(v).forEach((oid) => {
-      const meta = guestMeta[oid];
-      if (meta && meta.mainId === mainId) extra += meta.amount;
-    });
-    return extra;
-  };
-
+  const allVotes = Array.from(new Set(groups.flatMap((g) => g.votes)));
   return mainGroups.map((g) => {
-    const directSet = new Set(g.votes);
-    const implicit = allVotes.filter(
-      (v) => !directSet.has(v) && guestExtraForMain(v, g.id) > 0,
-    );
-    const byName = new Map();
-    g.votes.concat(implicit).forEach((v) => {
-      const isDirect = directSet.has(v);
-      const extra = guestExtraForMain(v, g.id);
-      const key = nameKey(v.name);
-      const entry = byName.get(key);
-      if (!entry)
-        byName.set(key, { name: v.name, avatar: v.avatar, isDirect, extra });
-      else {
-        entry.isDirect = entry.isDirect || isDirect;
-        entry.extra += extra;
-        if (!entry.avatar && v.avatar) entry.avatar = v.avatar;
-        if (isDirect) entry.name = v.name;
-      }
-    });
-    const attendees = Array.from(byName.values())
-      .map((e) => ({
-        name: e.name,
-        nameKey: nameKey(e.name),
-        avatar: e.avatar || null,
-        weight: (e.isDirect ? 1 : 0) + e.extra,
-        extra: e.extra,
-      }))
-      .filter((a) => a.weight > 0);
+    // Votes are already merged by name (see mergedPollVotes).
+    const direct = new Set(g.votes);
+    const guests = (v) =>
+      voteChoices(v).reduce((sum, oid) => {
+        const meta = guestMeta[oid];
+        return sum + (meta && meta.mainId === g.id ? meta.amount : 0);
+      }, 0);
+    const attendees = g.votes
+      .concat(allVotes.filter((v) => !direct.has(v) && guests(v) > 0))
+      .map((v) => {
+        const extra = guests(v);
+        return {
+          name: v.name,
+          nameKey: nameKey(v.name),
+          avatar: v.avatar || null,
+          weight: (direct.has(v) ? 1 : 0) + extra,
+          extra,
+          absent: !direct.has(v),
+        };
+      });
     return {
       id: g.id,
       label: g.label,
+      tone: g.tone,
       total: attendees.reduce((s, a) => s + a.weight, 0),
       attendees,
     };
   });
+}
+// The options the cost can be split on: everything except "Can't make it".
+function computeOptionAttendance(poll) {
+  return attendanceByOption(pollVotesByOption(poll)).filter(
+    (o) => o.id !== "out",
+  );
 }
 // Picks which main option the cost should be split against: the one with
 // the highest attendee count, or the host's explicit tie-break choice when
@@ -206,7 +191,7 @@ function computeSelfServeCost(poll) {
     const lineNames = attendees
       .filter((a) => weightFor(a, c) > 0)
       .map((a) => {
-        const isAbsent = a.weight === a.extra && a.extra > 0;
+        const isAbsent = a.absent;
         const w = weightFor(a, c);
         const g = isCourt ? a.extra : w - (isAbsent ? 0 : 1);
         let n = g > 0 ? `${a.name} +${g}` : a.name;
@@ -256,7 +241,7 @@ function computeSelfServeCost(poll) {
       weight: a.weight || 1,
       noShowCount: noShows[a.nameKey] || 0,
       ...leftInfo(poll.play, votePlayers(poll, [a])[0]),
-      absent: a.weight === a.extra && a.extra > 0,
+      absent: a.absent,
     };
   });
   const collected = members
@@ -384,7 +369,7 @@ function renderPaymentTab(p) {
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <div>
-        <div style="font-size:11px;color:var(--muted)">${esc(fmtDate(sc.date))}${sc.note ? " · " + esc(sc.note) : ""}</div>
+        <div style="font-size:11px;color:var(--muted)">${esc(voterDate(sc.date))}${sc.note ? " · " + esc(sc.note) : ""}</div>
         <div style="font-size:20px;font-weight:700;letter-spacing:-.02em;margin-top:2px">${fmt(sc.total)}</div>
       </div>
       <div style="text-align:right">

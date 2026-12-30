@@ -185,7 +185,7 @@ function renderPollList() {
             ${linkedSession ? '<span class="badge-pill badge-blue">💰 ' + esc(fmtDate(linkedSession.date)) + "</span>" : ""}
           </div>
         </div>
-        <button class="btn btn-green btn-sm" onclick="createSessionFromPoll('${pid}')">${ICON_CHECK}<span>Create Session</span></button>
+        <button class="btn btn-green btn-sm" onclick="createSessionFromPoll('${pid}')">${ICON_CHECK}<span>${linkedSession ? "Open Session" : "Create Session"}</span></button>
       </div>
       <div class="vp-divider"></div>
       <div class="vp-action-group">
@@ -193,7 +193,7 @@ function renderPollList() {
         <div class="vp-group-buttons">
           <button class="btn btn-ghost btn-sm" onclick="copyPollLink('${pid}')">${ICON_LINK}<span>Link</span></button>
           <button class="btn btn-ghost btn-sm" onclick="editPoll('${pid}')">${ICON_EDIT}<span>Edit</span></button>
-          <button class="btn btn-ghost btn-sm" onclick="location.href='?manage=${pid}'" title="Edit title, costs and no-shows, whoever the organizer is">${ICON_EDIT}<span>Costs &amp; no-shows</span></button>
+          ${linkedSession || p.sessionCost ? "" : `<button class="btn btn-ghost btn-sm" onclick="location.href='?manage=${pid}'" title="Edit title, costs and no-shows, whoever the organizer is">${ICON_EDIT}<span>Costs &amp; no-shows</span></button>`}
           <button class="btn btn-ghost btn-sm" onclick="togglePollStatus('${pid}')">${ICON_LOCK}<span>${open ? "Close" : "Reopen"}</span></button>
           ${linkSelect}
         </div>
@@ -217,9 +217,26 @@ function renderPollList() {
 // Create a new session from vote results: everyone who voted for the "Join"
 // option (✅) is added and pre-ticked in the cost split.
 
-function createSessionFromPoll(pid) {
+async function createSessionFromPoll(pid) {
   const p = pollsCache[pid];
   if (!p) return;
+  // One vote, one session: a second one would charge everybody twice.
+  const linked = sessions.find((s) => s.pollId === pid);
+  if (linked) {
+    openDetail(linked.id);
+    return;
+  }
+  if (
+    p.sessionCost &&
+    !(await showConfirm({
+      title: "Session already exists",
+      message:
+        "This vote already has a session, but it isn't on this device yet. Creating another one could charge everybody twice.",
+      yesText: "Create anyway",
+      noText: "Cancel",
+    }))
+  )
+    return;
   // Use the SAME attendance logic as the Payment tab (computeOptionAttendance /
   // pickCostBasisOption) instead of hard-coding option id "in" — that only
   // matches the default "Go"/"Bận" poll, and silently finds 0 votes on polls
@@ -280,6 +297,8 @@ function createSessionFromPoll(pid) {
   // instead of silently losing that info the moment a real Session takes
   // over the Payment tab from the self-serve calculation.
   const pollNoShows = p.noShows || {};
+  // Same for who already paid (poll.costsPaid, also keyed by nameKey).
+  const pollPaid = p.costsPaid || {};
   // Only pre-tick members who actually voted ✅ Join (including Fixed) plus their +N guests — no one else added automatically
   tempMembers = members.map((m) => {
     const guestCount = guestCounts[m.id] || 0;
@@ -288,6 +307,7 @@ function createSessionFromPoll(pid) {
       ...m,
       included: votedIds.has(m.id),
       guestCount,
+      paid: votedIds.has(m.id) && !!pollPaid[nameKey(m.name)],
       // Clamped to this member's own weight (self + guests) in case it no
       // longer matches what the poll originally recorded.
       noShowCount: Math.min(rawNoShow, 1 + guestCount),
@@ -305,10 +325,11 @@ function createSessionFromPoll(pid) {
     // poll.costs amounts are already full VND; COST_PRESETS are in "k" (thousands).
     amount: pollCosts.length > 0 ? pr.amount || 0 : pr.amount * 1000,
     qty: pr.qty || "",
-    memberIds: [],
+    // Everyone who joined, minus the people the host exempted from this cost.
+    memberIds: tempMembers
+      .filter((m) => m.included && !(pr.exempt || []).includes(nameKey(m.name)))
+      .map((m) => m.id),
   }));
-  const incIds = tempMembers.filter((m) => m.included).map((m) => m.id);
-  tempCosts.forEach((c) => (c.memberIds = [...incIds]));
   renderCostLines();
   renderModalMembers();
   // Early leavers too: the vote keys them by name, a session by member id.

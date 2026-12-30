@@ -264,8 +264,10 @@ function hostFormIsDirty() {
 }
 // Every vote cast re-fires the poll listener. Never let that wipe edits the
 // host hasn't saved yet: keep the form and only refresh the open/close button.
+// Except when the vote gets (or loses) a session: other fields apply then.
 function refreshHostManageForm(pid, p) {
-  if (!hostSaving && !hostFormIsDirty()) {
+  const showsSession = !!document.getElementById("hm-session-costs");
+  if (!hostSaving && (!hostFormIsDirty() || showsSession !== !!p.sessionCost)) {
     renderHostManageForm(pid, p);
     return;
   }
@@ -560,7 +562,10 @@ function renderHostManageForm(pid, p) {
       <label class="field-label">Date</label>
       <input type="date" id="hm-date" value="${esc(p.date || "")}" oninput="updateHostSaveButtonState()">
     </div>
-    ${tieBreakHtml}
+    ${
+      p.sessionCost
+        ? `<div id="hm-session-costs" class="le-hint" style="margin-bottom:16px">💰 Costs, no-shows and leaving early now come from the club's session for this vote. ${isAdminUser() ? "Edit them in the Sessions tab." : "Ask the admin to change them."}</div>`
+        : `${tieBreakHtml}
     <div style="margin-bottom:16px">
       <label class="field-label">Costs</label>
       <div id="hm-cost-lines"></div>
@@ -584,7 +589,8 @@ function renderHostManageForm(pid, p) {
       <label class="field-label">Court price &amp; leaving early</label>
       <div class="le-hint" style="margin-bottom:6px">Set the price per hour and who left early; the court fee is then split by time slot. Other costs stay the same.</div>
       <div id="hm-left-early"></div>
-    </div>
+    </div>`
+    }
     <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding-top:14px;border-top:1px solid var(--border)">
       <button class="btn btn-ghost" id="hm-status-btn" onclick="togglePollStatus('${pid}')">${p.status === "open" ? "Close vote" : "Reopen vote"}</button>
       <div style="display:flex;gap:14px">
@@ -1040,6 +1046,12 @@ async function saveHostPollEdits(pid) {
     costBasisOptionId: tempCostBasisOptionId || null,
     play: leftEarlyValue(),
   };
+  // The Payment tab reads the linked session, so its costs are edited there.
+  if (document.getElementById("hm-session-costs")) {
+    ["costs", "noShows", "costBasisOptionId", "play"].forEach(
+      (key) => delete changes[key],
+    );
+  }
   // The listener fires before the server answers; hold the form until then so
   // a rejected save doesn't throw the edits away.
   hostSaving = true;

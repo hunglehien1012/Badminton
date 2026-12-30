@@ -1,12 +1,9 @@
 // ─── TAB: CHI TIẾT (date / address / maps) ─────────────────────────
 function renderPollInfoTab(p) {
-  const d = new Date(p.date + "T00:00:00");
-  const weekdayDate = `${weekdayName(d.getDay())}, ${fmtDate(p.date)}`;
-
   let html = `<div class="info-row">
       <div class="info-ico">${ICON_CALENDAR}</div>
       <div class="info-main">
-        <div class="info-title">${esc(weekdayDate)}</div>
+        <div class="info-title">${esc(voterDate(p.date))}</div>
         ${p.note ? `<div class="info-sub">${esc(p.note)}</div>` : ""}
       </div>
     </div>`;
@@ -188,7 +185,7 @@ function renderVoterView() {
     </div>
     <div style="text-align:center;margin-bottom:26px">
       <div style="font-size:26px;font-weight:800;letter-spacing:-.01em;color:var(--text)">${esc(title)}</div>
-      <div style="font-size:18px;color:var(--hint);font-weight:600;margin-top:6px">${esc(fmtDate(p.date))}</div>
+      <div style="font-size:18px;color:var(--hint);font-weight:600;margin-top:6px">${esc(voterDate(p.date))}</div>
     </div>
     ${tabBar}
     ${tabContent}`;

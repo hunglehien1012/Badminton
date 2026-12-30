@@ -221,7 +221,7 @@ async function promptAdminLogin() {
     ss("hl_admin", 1);
     if (fauth && fauth.currentUser) {
       // In UID ra console một lần để bạn copy dán vào Firebase Security Rules
-      // (thay cho "DÁN_ADMIN_UID_VÀO_ĐÂY"). Không hiển thị trên giao diện vì
+      // (firebase-rules.json). Không hiển thị trên giao diện vì
       // đây chỉ là bước cấu hình 1 lần, không cần thiết với người dùng thường.
       console.log(
         "Admin UID (copy vào Security Rules):",

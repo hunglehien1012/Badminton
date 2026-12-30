@@ -151,6 +151,8 @@ function linkPollToSession(pid, sid) {
   sessions.forEach((x) => {
     if (x.pollId === pid && x.id !== sid) delete x.pollId;
   });
+  // The vote it was linked to before goes back to its own costs.
+  if (s.pollId && s.pollId !== pid) clearPollSessionCost(s.pollId);
   s.pollId = pid;
   saveSessions();
   syncSessionCostToPoll(s);

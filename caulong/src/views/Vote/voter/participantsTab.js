@@ -34,45 +34,6 @@ function renderParticipantsTab(p, groups) {
       <div style="font-size:30px;font-weight:800;color:var(--green)">${totalVoters}</div>
     </div>`;
 
-  // "+N" options are guest-count modifiers, not real attendance choices.
-  // "+2 T2" adds 2 guests to whichever main option's label contains "T2"
-  // (case-insensitive substring match); a bare "+2" with no suffix defaults
-  // to the FIRST main option in the poll, so people don't have to pick a day
-  // twice just to say how many guests they're bringing.
-  const GUEST_RE = /^\+(\d+)(?:\s+(.+))?$/;
-  const isGuestOption = (label) => GUEST_RE.test((label || "").trim());
-
-  const mainGroups = groups.filter((g) => !isGuestOption(g.label));
-  const guestGroups = groups.filter((g) => isGuestOption(g.label));
-
-  // Resolve each guest option to { amount, mainId } once up front.
-  const guestMeta = {};
-  guestGroups.forEach((g) => {
-    const m = GUEST_RE.exec(g.label.trim());
-    const amount = parseInt(m[1], 10) || 0;
-    const suffix = (m[2] || "").trim().toLowerCase();
-    let mainId = null;
-    if (suffix) {
-      const match = mainGroups.find((mg) =>
-        mg.label.toLowerCase().includes(suffix),
-      );
-      if (match) mainId = match.id;
-    }
-    if (!mainId && mainGroups.length) mainId = mainGroups[0].id;
-    guestMeta[g.id] = { amount, mainId };
-  });
-  // Total guests a voter is bringing that are attributed to a given main
-  // option id (0 if none of their guest picks resolve to that main option).
-  const guestExtraForMain = (v, mainId) => {
-    const chosen = voteChoices(v);
-    let extra = 0;
-    chosen.forEach((oid) => {
-      const meta = guestMeta[oid];
-      if (meta && meta.mainId === mainId) extra += meta.amount;
-    });
-    return extra;
-  };
-
   // (hashStr / avatarToneFor are defined globally now, shared with the Vote
   // tab's avatarStack/name chips — see near OPTION_PALETTE.)
 
@@ -98,78 +59,39 @@ function renderParticipantsTab(p, groups) {
           </div>`;
   };
 
-  const shown = new Set(); // vote entries already rendered inside a main group
-
-  const mainHtml = mainGroups
-    .map((g) => {
-      // Everyone who directly picked this main option, plus anyone who only
-      // tagged a guest option pointing at it (e.g. picked "+3 T6" but never
-      // explicitly picked T6 themselves — they're sending guests but are
-      // personally absent, so they don't take up a seat of their own).
-      const directSet = new Set(g.votes);
-      const implicit = allVotes.filter(
-        (v) => !directSet.has(v) && guestExtraForMain(v, g.id) > 0,
-      );
-      const voters = g.votes.concat(implicit);
-      if (voters.length === 0) return "";
-
-      // Merge vote entries that share the same name (case/accent-insensitive)
-      // into ONE avatar cell. This happens e.g. when the same person votes
-      // from two devices — once picking the day themselves, once only
-      // tagging "+1" — which would otherwise render as two different people
-      // ("Hùng" attending, plus a separate "Hùng +1 · Absent"). Merged, they
-      // become a single "Hùng +1" cell: attending, with the guest folded in.
-      const byName = new Map(); // nameKey -> merged entry
-      voters.forEach((v) => {
-        shown.add(v);
-        const isDirect = directSet.has(v);
-        const extra = guestExtraForMain(v, g.id);
-        const key = nameKey(v.name);
-        const entry = byName.get(key);
-        if (!entry) {
-          byName.set(key, { name: v.name, avatar: v.avatar, isDirect, extra });
-        } else {
-          entry.isDirect = entry.isDirect || isDirect;
-          entry.extra += extra;
-          if (!entry.avatar && v.avatar) entry.avatar = v.avatar;
-          if (isDirect) entry.name = v.name; // prefer the attending record's exact name/casing
-        }
-      });
-
-      let total = 0;
-      const cells = Array.from(byName.values())
-        .map((entry) => {
-          total += (entry.isDirect ? 1 : 0) + entry.extra;
-          return renderAvatarCell(entry, entry.extra, !entry.isDirect);
-        })
-        .join("");
-      return `
+  const section = (label, tone, total, cells) => `
     <div style="margin-bottom:30px">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-        <span style="font-size:15px;font-weight:800;color:${g.tone.solid}">${esc(g.label)}</span>
-        <span style="background:${g.tone.solid};color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px">${total}</span>
+        <span style="font-size:15px;font-weight:800;color:${tone.solid}">${esc(label)}</span>
+        <span style="background:${tone.solid};color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px">${total}</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:22px">${cells}</div>
     </div>`;
-    })
+
+  // Same headcount as the Payment tab: guests ("+N") are folded into the
+  // person bringing them.
+  const attendance = attendanceByOption(groups).filter((o) => o.attendees.length);
+  const mainHtml = attendance
+    .map((o) =>
+      section(
+        o.label,
+        o.tone,
+        o.total,
+        o.attendees.map((a) => renderAvatarCell(a, a.extra, a.absent)).join(""),
+      ),
+    )
     .join("");
 
-  // Safety net: only reachable if the poll has no main options at all (so
-  // guest picks had nothing to default to) — still show them, plainly, so
-  // no vote silently disappears.
-  const leftoverHtml = guestGroups
+  // Guest picks with no main option to go to: still show them, so no vote
+  // silently disappears.
+  const shown = new Set(attendance.flatMap((o) => o.attendees.map((a) => a.nameKey)));
+  const leftoverHtml = groups
+    .filter((g) => isGuestOptionLabel(g.label))
     .map((g) => {
-      const leftover = g.votes.filter((v) => !shown.has(v));
-      if (leftover.length === 0) return "";
-      const cells = leftover.map((v) => renderAvatarCell(v, 0)).join("");
-      return `
-    <div style="margin-bottom:30px">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-        <span style="font-size:15px;font-weight:800;color:${g.tone.solid}">${esc(g.label)}</span>
-        <span style="background:${g.tone.solid};color:#fff;font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px">${leftover.length}</span>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:22px">${cells}</div>
-    </div>`;
+      const left = g.votes.filter((v) => !shown.has(nameKey(v.name)));
+      return left.length
+        ? section(g.label, g.tone, left.length, left.map((v) => renderAvatarCell(v, 0)).join(""))
+        : "";
     })
     .join("");
 

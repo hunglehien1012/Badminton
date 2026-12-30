@@ -30,8 +30,3 @@ const MEMBERS_ROOT = IS_LOCAL_ENV ? "test_members" : "members";
 // là "mã quản trị" mà bạn sẽ gõ khi bấm nút Admin. Đổi cả hai theo ý bạn,
 // miễn khớp với tài khoản đã tạo trên Firebase.
 const ADMIN_EMAIL = "admin@badminton.local";
-// 👉 UID của tài khoản admin ở trên (Authentication → Users → cột User UID,
-// copy sau khi đăng nhập admin thành công ít nhất 1 lần). Dùng để viết
-// Firebase Security Rules chỉ cho phép UID này thực hiện các thao tác quản trị.
-const ADMIN_UID = "DÁN_ADMIN_UID_VÀO_ĐÂY";
-

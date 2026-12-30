@@ -74,14 +74,7 @@ async function exportMemberImage(
   if (hidePaid) rows = rows.filter((r) => !r.paid);
 
   const fmtVN = (n) => Math.round(n).toLocaleString("en-US");
-  const fmtD = (iso) => {
-    const d = new Date(iso + "T00:00:00");
-    return d.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "numeric",
-      year: "numeric",
-    });
-  };
+  const fmtD = (iso) => fmtDate(iso, false);
   const fmtM = (key) => {
     const [yr, mo] = key.split("-");
     return "Month " + parseInt(mo) + " / " + yr;
