@@ -4,7 +4,7 @@ let members = ls("hl_members") || []; // [{id,name}]
 // voters on other devices can validate/pick a name from it. See saveMembers()
 // (admin → Firebase) and initMembersSync() (Firebase → this device).
 let publicMembers = [];
-let sessions = ls("hl_sessions") || []; // [{id,date,note,address,costs:[{id,name,emoji,amount,memberIds[]}],members:[{id,name,paid,guestCount}],play?}] — play: see utils/playTime.js
+let sessions = ls("hl_sessions") || []; // [{id,date,note,address,costs:[{id,name,emoji,amount,memberIds[]}],members:[{id,name,paid,guestCount}],play?, amounts?}] — play: see utils/playTime.js; amounts: {memberId: VND} typed by hand, used instead of splitting costs
 // guestCount: number of extra people this member is bringing/paying for,
 // folded into their own row instead of being split into separate members
 // (see memberWeight/calcMemberAmount and guestStepperHtml/guestSuffix).
@@ -13,5 +13,6 @@ let hideDoneMonths = !!ls("hl_hide_done_months"); // Sessions tab: hide past mon
 let editingSessionId = null;
 let tempCosts = []; // cost lines in modal
 let tempMembers = []; // members in modal [{id,name,included,guestCount}]
+let tempAmounts = null; // session.amounts of the session in the modal
 let tempSessionPollLink = null; // pollId to attach to the NEXT newly-created session (set by createSessionFromPoll)
 

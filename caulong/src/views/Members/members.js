@@ -189,7 +189,7 @@ function memberRow(m) {
     <td class="r ${m.owed > 0 ? "lg-owed" : "lg-zero"}" data-label="Owed">${fmt(m.owed)}</td>
     <td class="r" data-label="Paid">${fmt(m.paid)}</td>
     <td class="r lg-actions">
-      ${m.owed > 0 ? `<button type="button" class="lg-settle" onclick="markMemberPaidAll('${m.id}')" title="Mark paid in every unpaid session">Settle</button>` : `<span class="lg-cleared">${m.played ? "Cleared" : ""}</span>`}
+      ${m.owed > 0 ? `<button type="button" class="lg-settle" onclick="openSettle('${m.id}')" title="Mark paid for a period of time">Settle</button>` : `<span class="lg-cleared">${m.played ? "Cleared" : ""}</span>`}
       <button type="button" class="lg-swap" onclick="toggleMemberType('${m.id}')" title="Change to ${m.fixed ? "Casual" : "Fixed"}">Swap</button>
       <button type="button" class="lg-del" onclick="deleteMember('${m.id}')" aria-label="Delete ${esc(m.name)}">✕</button>
     </td>
@@ -232,52 +232,78 @@ async function rejectMember(id) {
   showToast("Rejected");
 }
 
-function memberDebt(mid) {
-  let total_debt = 0;
-  sessions.forEach((s) => {
-    const p = s.members.find((m) => m.id === mid);
-    if (!p || p.paid) return;
-    total_debt += calcMemberAmount(s, mid);
-  });
-  return total_debt;
+// ─── Settle: mark one member as paid for a period of time ─────────
+let settleMemberId = null;
+// Sessions this member still owes for, oldest first. Empty date = no limit.
+function unpaidSessions(mid, from = "", to = "") {
+  return sessions
+    .filter((s) => {
+      const m = s.members.find((x) => x.id === mid);
+      return (
+        m &&
+        !m.paid &&
+        calcMemberAmount(s, mid) > 0 &&
+        (!from || s.date >= from) &&
+        (!to || s.date <= to)
+      );
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
-
-async function markMemberPaidAll(mid) {
+function settleSelection() {
+  return unpaidSessions(
+    settleMemberId,
+    document.getElementById("settle-from").value,
+    document.getElementById("settle-to").value,
+  );
+}
+function openSettle(mid) {
   const m = members.find((x) => x.id === mid);
-  if (!m) return;
-  const debt = memberDebt(mid);
-  if (debt <= 0) {
-    showToast(m.name + " has no outstanding sessions");
-    return;
-  }
-  if (
-    !(await showConfirm({
-      title: "Mark all as paid",
-      tone: "info",
-      message: `Mark "${m.name}" as Paid in every unpaid session (outstanding ${fmt(debt)})?`,
-      yesText: "Yes!",
-      noText: "Cancel",
-    }))
-  )
-    return;
-  let count = 0;
-  sessions.forEach((s) => {
-    const sm = s.members.find((x) => x.id === mid);
-    if (sm && !sm.paid && calcMemberAmount(s, mid) > 0) {
-      sm.paid = true;
-      count++;
-    }
+  const unpaid = unpaidSessions(mid);
+  if (!m || !unpaid.length) return;
+  settleMemberId = mid;
+  document.getElementById("settle-title").textContent = "Mark paid: " + m.name;
+  // Starts with everything owed; narrow the dates to settle only a part.
+  document.getElementById("settle-from").value = unpaid[0].date;
+  document.getElementById("settle-to").value = unpaid[unpaid.length - 1].date;
+  renderSettle();
+  openModal("modal-settle");
+}
+function renderSettle() {
+  const picked = settleSelection();
+  const sum = (list) =>
+    list.reduce((total, s) => total + calcMemberAmount(s, settleMemberId), 0);
+  const total = sum(picked);
+  const left = sum(unpaidSessions(settleMemberId)) - total;
+  document.getElementById("settle-list").innerHTML = picked.length
+    ? picked
+        .map(
+          (s) => `<div class="settle-row">
+        <span>${fmtDate(s.date)}<small>${esc(s.note || "")}</small></span>
+        <b>${fmt(calcMemberAmount(s, settleMemberId))}</b>
+      </div>`,
+        )
+        .join("")
+    : '<div class="settle-none">No unpaid sessions in this period.</div>';
+  document.getElementById("settle-left").textContent =
+    left > 0 ? "Still owed after this: " + fmt(left) : "";
+  const btn = document.getElementById("settle-confirm");
+  btn.disabled = !picked.length;
+  btn.textContent = picked.length ? "✓ Mark paid " + fmt(total) : "✓ Mark paid";
+}
+function confirmSettle() {
+  const picked = settleSelection();
+  if (!picked.length) return;
+  picked.forEach((s) => {
+    s.members.find((x) => x.id === settleMemberId).paid = true;
   });
   saveSessions();
+  picked.forEach(syncSessionCostToPoll); // the vote's Payment page
+  closeModal("modal-settle");
   renderMembers();
   renderSessions();
+  const m = members.find((x) => x.id === settleMemberId);
   showToast(
-    "✓ " +
-      m.name +
-      " marked paid in " +
-      count +
-      " session" +
-      (count > 1 ? "s" : ""),
+    `✓ ${m ? m.name : "Member"} marked paid in ${picked.length} session${picked.length > 1 ? "s" : ""}`,
   );
 }
 

@@ -111,8 +111,9 @@ function refreshSessionViews() {
   const isActive = (tab) =>
     document.getElementById("tab-" + tab).classList.contains("active");
   if (isActive("members")) renderMembers();
-  const detail = document.getElementById("modal-detail");
-  if (!detail.classList.contains("open")) return;
+  const isOpen = (id) => document.getElementById(id).classList.contains("open");
+  if (isOpen("modal-settle")) renderSettle();
+  if (!isOpen("modal-detail")) return;
   if (sessions.some((s) => s.id === detailSessionId)) openDetail(detailSessionId);
   else closeModal("modal-detail");
 }

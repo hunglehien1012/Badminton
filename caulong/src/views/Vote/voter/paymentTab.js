@@ -334,7 +334,9 @@ function renderPaymentTab(p) {
                   `<span class="cost-card-per-person">${esc(s.label)}: ${s.courts} ${t("courtsUsed")}, ${s.people} ${t("peopleCount")} · ${fmt(s.perPerson)}${t("perPerson")}</span>`,
               )
               .join("")
-          : `<span class="cost-card-per-person">${fmt(c.perPerson)}${t("perPerson")}</span>`
+          : c.perPerson == null
+            ? ""
+            : `<span class="cost-card-per-person">${fmt(c.perPerson)}${t("perPerson")}</span>`
       }</div>
     </div>`;
       },

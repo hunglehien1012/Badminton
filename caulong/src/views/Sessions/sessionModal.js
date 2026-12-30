@@ -46,6 +46,7 @@ function openNewSession() {
   renderCostLines();
   renderModalMembers();
   startSessionLeftEarly(null);
+  setTypedAmounts(null);
   openModal("modal-session");
 }
 
@@ -82,8 +83,16 @@ function openEditSession(sid) {
   renderCostLines();
   renderModalMembers();
   startSessionLeftEarly(s.play);
+  setTypedAmounts(s.amounts);
   closeModal("modal-detail");
   openModal("modal-session");
+}
+
+// Amounts taken from a pasted message win over the cost split, until the admin
+// asks for a recalculation.
+function setTypedAmounts(amounts) {
+  tempAmounts = amounts || null;
+  document.getElementById("ms-typed-amounts").hidden = !tempAmounts;
 }
 
 // play uses member ids as keys.
@@ -158,7 +167,7 @@ function renderCostLines() {
         })
         .join("");
       const dispVal = c.amount > 0 ? fmt(c.amount) : "";
-      const shortVal = c.amount > 0 ? Math.round(c.amount / 1000) : "";
+      const shortVal = c.amount > 0 ? c.amount / 1000 : "";
       return `<div class="cost-line" data-cid="${c.id}">
       <div class="cost-line-inputs">
         <input class="cost-name-inp" type="text" placeholder="Cost name…" value="${esc(c.name)}"
@@ -168,7 +177,7 @@ function renderCostLines() {
           oninput="tempCosts.find(x=>x.id==='${c.id}').qty=this.value"
           maxlength="10">
         <div class="cost-input-wrap">
-          <input type="number" class="cost-k" placeholder="0" value="${shortVal}" min="0" step="1"
+          <input type="number" class="cost-k" placeholder="0" value="${shortVal}" min="0" step="any"
             onblur="autoK(this);syncCostAmount('${c.id}',this)"
             onkeydown="if(event.key==='Enter'){autoK(this);syncCostAmount('${c.id}',this)}"
             oninput="syncCostAmount('${c.id}',this)">
@@ -360,6 +369,10 @@ function saveSession() {
       return { ...c, memberIds: mids };
     });
 
+  const amounts = {};
+  includedMembers.forEach((m) => {
+    if (tempAmounts && m.id in tempAmounts) amounts[m.id] = tempAmounts[m.id];
+  });
   const play = leftEarlyValue();
   rememberPlayTime(play);
   if (editingSessionId) {
@@ -375,6 +388,7 @@ function saveSession() {
           paid: existing ? existing.paid : false,
           guestCount: m.guestCount || 0,
           noShowCount: m.noShowCount || 0,
+          ...(existing && existing.note ? { note: existing.note } : {}),
         };
       });
       sessions[idx] = {
@@ -386,6 +400,7 @@ function saveSession() {
         costs: finalCosts,
         members: newMembers,
         play,
+        amounts: Object.keys(amounts).length ? amounts : undefined,
       };
       syncSessionCostToPoll(sessions[idx]);
     }

@@ -77,7 +77,10 @@ function sessionCostSnapshot(session) {
     );
     const split = sessionCourtSplit(session, c);
     // With early leavers, /person is the price for staying the whole time.
-    const perPerson = split
+    // Amounts typed by hand don't come from an even split: no /person price.
+    const perPerson = session.amounts
+      ? null
+      : split
       ? c.amount * split.fullShare
       : lineWeight > 0
         ? c.amount / lineWeight

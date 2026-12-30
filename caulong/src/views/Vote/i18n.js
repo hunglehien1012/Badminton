@@ -207,7 +207,9 @@ function renderDetailVoteTab(s, sid) {
       ? slotAmounts(split, c.amount)
           .map((x) => `<br>${x.label}: ${fmt(x.perPerson)}/person (${x.people})`)
           .join("")
-      : ` · ${fmt(perPerson)}/person`;
+      : s.amounts
+        ? "" // the amounts were typed by hand, not split
+        : ` · ${fmt(perPerson)}/person`;
     html += `<div class="cost-line">
       <span class="cost-line-emoji">${c.emoji || "🗒️"}</span>
       <div style="flex:1"><div class="cost-line-name">${esc(c.name || "Khoản chi")}</div>
@@ -229,7 +231,7 @@ function renderDetailVoteTab(s, sid) {
       const amt = calcMemberAmount(s, m.id);
       html += `<div class="player-item" style="margin-bottom:6px">
         <div class="avatar">${initials(m.name)}</div>
-        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}</div><div class="pi-detail">Owes ${fmt(amt)}</div></div>
+        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}${noteSuffix(m)}</div><div class="pi-detail">Owes ${fmt(amt)}</div></div>
         <div class="pi-actions">
           <button class="btn-pay-toggle" onclick="togglePaid('${sid}','${m.id}')">✓ Paid</button>
         </div>
@@ -242,7 +244,7 @@ function renderDetailVoteTab(s, sid) {
       const amt = calcMemberAmount(s, m.id);
       html += `<div class="player-item paid-item" style="margin-bottom:6px">
         <div class="avatar av-paid">${initials(m.name)}</div>
-        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}</div><div class="pi-detail paid-detail">Paid ${fmt(amt)}</div></div>
+        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}${noteSuffix(m)}</div><div class="pi-detail paid-detail">Paid ${fmt(amt)}</div></div>
         <div class="pi-actions">
           <span class="badge-paid-sm">Paid</span>
           <button class="btn-undo-pay" onclick="togglePaid('${sid}','${m.id}')">Undo</button>
@@ -267,6 +269,10 @@ function leftSuffix(info, weight) {
   if (!info.leftAt) return "";
   const count = info.leftCount < weight ? info.leftCount + " " : "";
   return ` <span class="pi-noshow">· ${count}${t("leftAt")} ${info.leftAt}</span>`;
+}
+
+function noteSuffix(m) {
+  return m.note ? ` <span class="pi-noshow">· ${esc(m.note)}</span>` : "";
 }
 
 let detailSessionId = null; // session shown in the detail modal

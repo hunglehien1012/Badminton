@@ -64,6 +64,7 @@ async function exportMemberImage(
     const costDetail = s.costs
       .filter((c) => c.memberIds.includes(member.id))
       .map((c) => {
+        if (s.amounts) return c.name;
         const per = c.memberIds.length > 0 ? c.amount / c.memberIds.length : 0;
         return c.name + " (" + Math.round(per).toLocaleString("en-US") + "đ)";
       })

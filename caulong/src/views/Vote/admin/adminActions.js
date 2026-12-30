@@ -323,6 +323,7 @@ function createSessionFromPoll(pid) {
         .filter((e) => e.key),
     },
   );
+  setTypedAmounts(null);
   openModal("modal-session");
 }
 

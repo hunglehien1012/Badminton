@@ -39,6 +39,8 @@ function sessionLeftInfo(session, memberId) {
   return leftInfo(session.play, sessionPlayers(session, [memberId])[0]);
 }
 function calcMemberAmount(session, memberId) {
+  if (session.amounts && memberId in session.amounts)
+    return session.amounts[memberId];
   let total = 0;
   session.costs.forEach((c) => {
     if (!c.memberIds.includes(memberId)) return;

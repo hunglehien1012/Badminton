@@ -28,6 +28,7 @@ caulong_stg/
 │   │   ├── helpers.js       # uid, fmt, esc, fmtDate, autoK…
 │   │   ├── name.js          # Chuẩn hóa tên, chặn tên cấm
 │   │   ├── playTime.js      # Giá sân theo giờ, chia tiền sân khi có người về sớm
+│   │   ├── sessionParser.js # Đọc tin nhắn tính tiền → buổi chơi
 │   │   └── protection.js    # Bản quyền, chặn chuột phải/DevTools
 │   ├── components/          # UI nhỏ, tái sử dụng
 │   │   ├── modal.js
@@ -45,6 +46,7 @@ caulong_stg/
 │   │   │   ├── costCalc.js         # Tính tiền theo trọng số (guest/no-show)
 │   │   │   ├── sessionPollSync.js  # Đồng bộ chi phí Buổi ↔ Vote lên Firebase
 │   │   │   ├── sessionSync.js      # Đồng bộ buổi chơi giữa các máy admin
+│   │   │   ├── sessionPaste.js     # Tạo buổi từ tin nhắn dán vào
 │   │   │   └── sessionText.js      # Xuất text dán Messenger/Zalo
 │   │   ├── Members/
 │   │   │   └── members.js          # Thêm/sửa/xóa + sync roster lên Firebase

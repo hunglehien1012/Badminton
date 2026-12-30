@@ -515,6 +515,31 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 }
 .print-only{display:none}
 
+/* SETTLE (mark paid for a period) */
+.settle-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.settle-dates>div{min-width:0}
+.settle-dates input{width:100%;min-width:0}
+#settle-list{max-height:40vh;overflow-y:auto}
+.settle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:14px}
+.settle-row small{display:block;color:var(--muted);font-size:12px}
+.settle-none{padding:14px 0;color:var(--muted);font-size:13px}
+#settle-left{margin-top:10px;color:var(--muted);font-size:13px}
+#settle-confirm:disabled{opacity:.45;cursor:default}
+
+/* NEW SESSION FROM A MESSAGE */
+#ps-text{width:100%;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border:1px solid var(--border);border-radius:var(--rs);background:var(--bg);color:var(--text);resize:vertical}
+#ps-preview .field-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
+.ps-person span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ps-person select{width:42%;min-width:0;font-size:13px;padding:7px 8px}
+.ps-person b{min-width:66px;text-align:right}
+.ps-person select.ps-missing{border-color:var(--coral)}
+#ps-total{margin-top:12px;font-size:14px;font-weight:600}
+#ps-notes{margin-top:8px;font-size:13px;line-height:1.6;color:var(--muted)}
+.ps-problem{color:var(--coral);font-weight:600}
+#ps-create:disabled{opacity:.45;cursor:default}
+.ms-typed{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;background:var(--amber-l);color:var(--fg-633806);border-radius:var(--rs);font-size:13px}
+.ms-typed[hidden]{display:none}
+
 /* RESPONSIVE */
 @media(max-width:960px){
   .logo-text{display:none}
