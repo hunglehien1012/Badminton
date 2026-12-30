@@ -626,3 +626,20 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 #modal-session .ms-field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #modal-session .ms-maps-toggle{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#16294A;cursor:pointer;margin-bottom:14px;padding:4px 0}
 #modal-session .ms-maps-toggle:hover{color:#0D1A30}
+
+/* Import from Messenger */
+.mi-hint{font-size:12px;color:var(--muted);margin:8px 0}
+#mi-status{font-size:12px;font-weight:600;margin:10px 0}
+#mi-status:empty{display:none}
+.mi-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);color:var(--muted)}
+.mi-row.on{color:var(--text)}
+.mi-group{margin-top:14px}
+.mi-group-hd{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:2px solid var(--border)}
+.mi-group-hd .mi-raw{font-weight:700}
+.mi-group-hd select{width:48%;flex-shrink:0;font-weight:600}
+.mi-count{display:block;font-size:11px;font-weight:600;color:var(--green)}
+.mi-count.off{color:var(--coral)}
+.mi-raw{flex:1;min-width:0;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.mi-row select{width:48%;flex-shrink:0}
+.mi-add{width:100%;margin-top:10px}
+#mi-save-btn:disabled{opacity:.45;cursor:not-allowed}
