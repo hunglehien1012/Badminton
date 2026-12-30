@@ -207,7 +207,9 @@ function renderDetailVoteTab(s, sid) {
       ? slotAmounts(split, c.amount)
           .map((x) => `<br>${x.label}: ${fmt(x.perPerson)}/person (${x.people})`)
           .join("")
-      : ` · ${fmt(perPerson)}/person`;
+      : s.amounts
+        ? "" // the amounts were typed by hand, not split
+        : ` · ${fmt(perPerson)}/person`;
     html += `<div class="cost-line">
       <span class="cost-line-emoji">${c.emoji || "🗒️"}</span>
       <div style="flex:1"><div class="cost-line-name">${esc(c.name || "Khoản chi")}</div>
@@ -229,7 +231,7 @@ function renderDetailVoteTab(s, sid) {
       const amt = calcMemberAmount(s, m.id);
       html += `<div class="player-item" style="margin-bottom:6px">
         <div class="avatar">${initials(m.name)}</div>
-        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}</div><div class="pi-detail">Owes ${fmt(amt)}</div></div>
+        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}${noteSuffix(m)}</div><div class="pi-detail">Owes ${fmt(amt)}</div></div>
         <div class="pi-actions">
           <button class="btn-pay-toggle" onclick="togglePaid('${sid}','${m.id}')">✓ Paid</button>
         </div>
@@ -242,7 +244,7 @@ function renderDetailVoteTab(s, sid) {
       const amt = calcMemberAmount(s, m.id);
       html += `<div class="player-item paid-item" style="margin-bottom:6px">
         <div class="avatar av-paid">${initials(m.name)}</div>
-        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}</div><div class="pi-detail paid-detail">Paid ${fmt(amt)}</div></div>
+        <div style="flex:1"><div class="pi-name">${esc(m.name)}${guestSuffix(m)}${leftSuffix(sessionLeftInfo(s, m.id), 1 + (m.guestCount || 0))}${noteSuffix(m)}</div><div class="pi-detail paid-detail">Paid ${fmt(amt)}</div></div>
         <div class="pi-actions">
           <span class="badge-paid-sm">Paid</span>
           <button class="btn-undo-pay" onclick="togglePaid('${sid}','${m.id}')">Undo</button>
@@ -269,9 +271,15 @@ function leftSuffix(info, weight) {
   return ` <span class="pi-noshow">· ${count}${t("leftAt")} ${info.leftAt}</span>`;
 }
 
+function noteSuffix(m) {
+  return m.note ? ` <span class="pi-noshow">· ${esc(m.note)}</span>` : "";
+}
+
+let detailSessionId = null; // session shown in the detail modal
 function openDetail(sid) {
   const s = sessions.find((x) => x.id === sid);
   if (!s) return;
+  detailSessionId = sid;
   document.getElementById("md-title").textContent = s.note || fmtDate(s.date);
   document.getElementById("md-edit-btn").onclick = () => openEditSession(sid);
   document.getElementById("md-del-btn").onclick = () => deleteSession(sid);
@@ -292,7 +300,7 @@ function togglePaid(sid, mid) {
   const m = s.members.find((x) => x.id === mid);
   if (!m) return;
   m.paid = !m.paid;
-  ss("hl_sessions", sessions);
+  saveSessions();
   syncSessionCostToPoll(s);
   openDetail(sid);
   renderSessions();
@@ -308,7 +316,7 @@ function markAllPaid(sid) {
   s.members.forEach((m) => {
     if (activeIds.includes(m.id)) m.paid = true;
   });
-  ss("hl_sessions", sessions);
+  saveSessions();
   syncSessionCostToPoll(s);
   openDetail(sid);
   renderSessions();
@@ -326,7 +334,7 @@ async function deleteSession(sid) {
     return;
   if (s.pollId) clearPollSessionCost(s.pollId);
   sessions = sessions.filter((x) => x.id !== sid);
-  ss("hl_sessions", sessions);
+  saveSessions();
   closeModal("modal-detail");
   renderSessions();
   showToast("Session deleted");

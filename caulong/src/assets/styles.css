@@ -307,6 +307,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .name-chip:hover{background:var(--green-l);border-color:var(--green)}
 .name-chip.selected{background:var(--ink);color:#fff;border-color:var(--ink)}
 #admin-expired-banner{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:10px 16px;background:var(--amber-l);color:var(--fg-633806);font-size:13px;font-weight:600}
+#sync-status{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:10px}
+#sync-status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:7px}
+#sync-status[data-tone=ok]::before{background:var(--green)}
+#sync-status[data-tone=warn]::before{background:var(--coral)}
 #admin-expired-banner[hidden],body.voter-mode #admin-expired-banner,body.host-mode #admin-expired-banner{display:none}
 body.voter-mode .site-header,body.voter-mode .page,body.voter-mode .modal-backdrop{display:none!important}
 body.voter-mode .modal-backdrop#modal-voter-select.open{display:flex!important}
@@ -511,6 +515,31 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 }
 .print-only{display:none}
 
+/* SETTLE (mark paid for a period) */
+.settle-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.settle-dates>div{min-width:0}
+.settle-dates input{width:100%;min-width:0}
+#settle-list{max-height:40vh;overflow-y:auto}
+.settle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:14px}
+.settle-row small{display:block;color:var(--muted);font-size:12px}
+.settle-none{padding:14px 0;color:var(--muted);font-size:13px}
+#settle-left{margin-top:10px;color:var(--muted);font-size:13px}
+#settle-confirm:disabled{opacity:.45;cursor:default}
+
+/* NEW SESSION FROM A MESSAGE */
+#ps-text{width:100%;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border:1px solid var(--border);border-radius:var(--rs);background:var(--bg);color:var(--text);resize:vertical}
+#ps-preview .field-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
+.ps-person span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ps-person select{width:42%;min-width:0;font-size:13px;padding:7px 8px}
+.ps-person b{min-width:66px;text-align:right}
+.ps-person select.ps-missing{border-color:var(--coral)}
+#ps-total{margin-top:12px;font-size:14px;font-weight:600}
+#ps-notes{margin-top:8px;font-size:13px;line-height:1.6;color:var(--muted)}
+.ps-problem{color:var(--coral);font-weight:600}
+#ps-create:disabled{opacity:.45;cursor:default}
+.ms-typed{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;background:var(--amber-l);color:var(--fg-633806);border-radius:var(--rs);font-size:13px}
+.ms-typed[hidden]{display:none}
+
 /* RESPONSIVE */
 @media(max-width:960px){
   .logo-text{display:none}
@@ -527,6 +556,19 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
   .member-cost-grid{grid-template-columns:1fr 1fr}
   .header-inner{flex-wrap:wrap;height:auto;padding:8px 0;gap:6px}
   .header-inner .btn-sm{font-size:11px;padding:4px 8px}
+  /* Tabs move to the bottom of the screen, like a phone app */
+  .nav-tabs{position:fixed;left:0;right:0;bottom:0;z-index:200;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--border)}
+  .nav-tab{flex:1;flex-direction:column;justify-content:center;gap:3px;padding:7px 2px;font-size:11.5px}
+  .nav-ico{width:19px;height:19px}
+  .header-inner{flex-wrap:nowrap}
+  .logo-text{display:none}
+  .header-inner .btn-sm{padding:8px 9px}
+  .page{padding-bottom:88px}
+  #export-fixed-bar{bottom:calc(62px + env(safe-area-inset-bottom))!important}
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .toast:not(.show){transform:translateX(-50%) translateY(160px)}
+  #tab-export div:has(>input[type=date]){min-width:0}
+  #tab-export input[type=date]{min-width:0;width:100%;padding-left:8px;padding-right:6px}
 }
 
 /* SESSION DETAIL inline */

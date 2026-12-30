@@ -18,6 +18,8 @@ const IS_LOCAL_ENV =
   location.hostname === "127.0.0.1" ||
   location.protocol === "file:";
 const POLLS_ROOT = IS_LOCAL_ENV ? "test_polls" : "polls";
+// Buổi chơi, chỉ admin đọc/ghi được. Khi chạy local thì không đồng bộ.
+const SESSIONS_ROOT = IS_LOCAL_ENV ? null : "sessions";
 // Public, read-by-everyone mirror of the admin's local Fixed/Casual member
 // list. Needed so a voter opening the vote link on their OWN device/phone
 // (which has none of the admin's localStorage data) can still validate their

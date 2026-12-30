@@ -77,7 +77,10 @@ function sessionCostSnapshot(session) {
     );
     const split = sessionCourtSplit(session, c);
     // With early leavers, /person is the price for staying the whole time.
-    const perPerson = split
+    // Amounts typed by hand don't come from an even split: no /person price.
+    const perPerson = session.amounts
+      ? null
+      : split
       ? c.amount * split.fullShare
       : lineWeight > 0
         ? c.amount / lineWeight
@@ -135,7 +138,7 @@ function linkPollToSession(pid, sid) {
     const cur = sessions.find((x) => x.pollId === pid);
     if (cur) {
       delete cur.pollId;
-      ss("hl_sessions", sessions);
+      saveSessions();
     }
     clearPollSessionCost(pid);
     renderPollList();
@@ -149,7 +152,7 @@ function linkPollToSession(pid, sid) {
     if (x.pollId === pid && x.id !== sid) delete x.pollId;
   });
   s.pollId = pid;
-  ss("hl_sessions", sessions);
+  saveSessions();
   syncSessionCostToPoll(s);
   renderPollList();
   showToast("Session linked to vote");

@@ -1,6 +1,10 @@
 // ─── SESSION → PLAIN TEXT (for pasting into Messenger/Zalo groups) ──
 const VN_WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]; // Date.getDay(): 0=Sunday
 
+// 63500 → "63,5"
+function thousands(amount) {
+  return String(Math.round(amount / 100) / 10).replace(".", ",");
+}
 function buildSessionText(s) {
   const d = new Date(s.date + "T00:00:00");
   const dateBlock = `${VN_WEEKDAYS[d.getDay()]}--- ${d.getDate()}/${d.getMonth() + 1}`;
@@ -8,7 +12,7 @@ function buildSessionText(s) {
   const costBlock = s.costs
     .filter((c) => c.name || c.amount > 0)
     .map((c) => {
-      const amtK = Math.round(c.amount / 1000);
+      const amtK = thousands(c.amount);
       return c.qty ? `${c.name}: ${amtK} (${c.qty})` : `${c.name}: ${amtK}`;
     })
     .join("\n");
@@ -31,11 +35,12 @@ function buildSessionText(s) {
     if (leftAt) {
       suffix += leftCount >= weight ? ` (về ${leftAt})` : ` (${leftCount} về ${leftAt})`;
     }
+    if (m.note) suffix += ` (${m.note})`;
     return { namePart, amt, suffix, hasNote: suffix !== "" };
   });
 
   // Group members by amount, preserving first-appearance order.
-  // Members with an annotation (no-show, left early) get their own line (not grouped with
+  // Members with an annotation (no-show, left early, note) get their own line (not grouped with
   // clean members) so the annotation stays clear.
   const amtOrder = []; // ordered unique amounts (first-seen)
   const byAmt = {};    // amt -> { clean: [], annotated: [] }
@@ -49,7 +54,7 @@ function buildSessionText(s) {
 
   const lines = [];
   amtOrder.forEach((amt) => {
-    const amtK = Math.round(amt / 1000);
+    const amtK = thousands(amt);
     const { clean, annotated } = byAmt[amt];
     if (clean.length > 0) {
       lines.push(clean.map((e) => e.namePart).join(", ") + `: ${amtK}k`);

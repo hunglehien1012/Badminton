@@ -36,14 +36,14 @@ function restoreData(input) {
       if (
         !(await showConfirm({
           title: "Restore data",
-          message: `Restore data from file "${file.name}"?\nCurrent data will be overwritten.`,
+          message: `Restore data from file "${file.name}"?\nCurrent sessions and members will be overwritten on all your devices.`,
         }))
       )
         return;
       members = data.members;
       sessions = data.sessions;
       saveMembers();
-      ss("hl_sessions", sessions);
+      saveSessions();
       renderSessions();
       showToast(
         "✅ Restored " +
