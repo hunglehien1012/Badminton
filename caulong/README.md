@@ -8,13 +8,12 @@
 caulong_stg/
 ├── public/                  # File tĩnh không thay đổi
 │   ├── avatars/             # Ảnh đại diện thành viên
-│   ├── icons/               # Biểu tượng khi cài app lên điện thoại
-│   └── qr.jpg               # QR chuyển khoản
+│   └── icons/               # Biểu tượng khi cài app lên điện thoại
 ├── src/
 │   ├── assets/
 │   │   └── styles.css       # CSS toàn dự án
 │   ├── constants/           # Biến cố định
-│   │   ├── config.js        # Cấu hình Firebase, POLLS_ROOT, ADMIN_EMAIL/UID
+│   │   ├── config.js        # Cấu hình Firebase, POLLS_ROOT, ADMIN_EMAIL
 │   │   └── avatars.js       # Bảng map Tên → ảnh mặc định
 │   ├── context/
 │   │   └── state.js         # Trạng thái toàn cục (members, sessions, temp*)
@@ -99,16 +98,16 @@ npx serve .
 
 ## Cấu hình
 
-- Firebase: sửa `src/constants/config.js` (API key, databaseURL, ADMIN_EMAIL, ADMIN_UID).
+- Firebase: sửa `src/constants/config.js` (API key, databaseURL, ADMIN_EMAIL).
 - Avatar mặc định theo tên: thêm cặp `"Tên": "public/avatars/xxx.jpg"` vào `src/constants/avatars.js`.
 - Security Rules: dán nội dung `firebase-rules.json` vào Firebase Console. Nhánh `sessions` phải có trong Rules thì buổi chơi mới đồng bộ giữa các máy; chưa có thì app vẫn chạy và chỉ lưu trên máy.
 
 ## Cập nhật website
 
-GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 4 lên 5 (chạy trong thư mục `caulong`):
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 5 lên 6 (chạy trong thư mục `caulong`):
 
 ```bash
-perl -pi -e 's/\?v=4"/?v=5"/g' index.html
+perl -pi -e 's/\?v=5"/?v=6"/g' index.html
 ```
 
 ## Lộ trình nâng cấp (gợi ý)

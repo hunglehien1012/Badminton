@@ -110,28 +110,3 @@ function copyCostSummary(btn) {
     prompt("Copy this text:", text);
   }
 }
-
-// ——— COPY STK ———
-function copySTK(btn) {
-  var stk = "19032855202018";
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(stk).then(function () {
-      btn.classList.add("copied");
-      setTimeout(function () {
-        btn.classList.remove("copied");
-      }, 1500);
-    });
-  } else {
-    var ta = document.createElement("textarea");
-    ta.value = stk;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-    btn.classList.add("copied");
-    setTimeout(function () {
-      btn.classList.remove("copied");
-    }, 1500);
-  }
-}
-

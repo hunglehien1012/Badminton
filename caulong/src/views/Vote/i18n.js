@@ -8,11 +8,14 @@ function setVoterLang(lang) {
   ss("hl_voter_lang", voterLang);
   renderVoterView();
 }
-function toggleVoterLang() {
-  setVoterLang(voterLang === "en" ? "vi" : "en");
-}
 function weekdayName(dayIndex) {
   return (voterLang === "vi" ? VN_WEEKDAYS_FULL : EN_WEEKDAYS_FULL)[dayIndex];
+}
+// Date with the weekday in the voter's language.
+function voterDate(iso) {
+  if (!iso) return "";
+  const day = new Date(iso + "T00:00:00").getDay();
+  return `${weekdayName(day)}, ${fmtDate(iso, false)}`;
 }
 const VOTER_STRINGS = {
   voteCreatedTitle: { en: "Vote created 🎉", vi: "Đã tạo vote 🎉" },
@@ -96,73 +99,6 @@ function resolveMapsUrl(entity) {
   if (entity.mapsUrl) return entity.mapsUrl;
   if (entity.address) return mapsLink(entity.address);
   return null;
-}
-
-function switchDetailTab(tab) {
-  document
-    .querySelectorAll("#md-tabs .md-tab")
-    .forEach((b) => b.classList.toggle("active", b.dataset.mdtab === tab));
-  document
-    .querySelectorAll(".md-panel")
-    .forEach((p) => p.classList.remove("active"));
-  document.getElementById("md-panel-" + tab).classList.add("active");
-}
-
-function renderDetailInfoTab(s) {
-  const d = new Date(s.date + "T00:00:00");
-  const weekdayDate = `${VN_WEEKDAYS_FULL[d.getDay()]}, ${fmtDate(s.date)}`;
-
-  let html = `<div class="info-row">
-      <div class="info-ico">${ICON_CALENDAR}</div>
-      <div class="info-main">
-        <div class="info-title">${weekdayDate}</div>
-        ${s.note ? `<div class="info-sub">${esc(s.note)}</div>` : ""}
-      </div>
-    </div>`;
-
-  if (s.address || s.mapsUrl) {
-    const url = resolveMapsUrl(s);
-    html += `<div class="info-row">
-      <div class="info-ico">${ICON_PIN}</div>
-      <div class="info-main">
-        <div class="info-title">${esc(s.address || "Xem vị trí")}</div>
-        ${url ? `<a class="info-link" href="${url}" target="_blank" rel="noopener">Hiển thị bản đồ</a>` : ""}
-      </div>
-    </div>`;
-  } else {
-    html += `<div class="info-row">
-      <div class="info-ico">${ICON_PIN}</div>
-      <div class="info-main">
-        <div class="info-sub">Chưa có địa chỉ. Bấm "Edit" để thêm.</div>
-      </div>
-    </div>`;
-  }
-
-  // Cost summary: total + per-person, with a link into the Payment tab.
-  const activeMembers = s.members.filter((m) => calcMemberAmount(s, m.id) > 0);
-  const totalAmt = activeMembers.reduce(
-    (sum, m) => sum + calcMemberAmount(s, m.id),
-    0,
-  );
-  // Divide by the weighted headcount (includes "+N" guests folded into a
-  // member's own weight) — the same denominator calcMemberAmount uses to
-  // split each cost line, so this stays consistent with the Payment tab.
-  const perPersonCount = activeMembers.reduce(
-    (sum, m) => sum + memberWeight(s, m.id),
-    0,
-  );
-  const perPersonAmt = perPersonCount > 0 ? totalAmt / perPersonCount : 0;
-
-  html += `<div class="info-row">
-      <div class="info-ico">${ICON_TAG}</div>
-      <div class="info-main">
-        <div class="info-title">${fmt(totalAmt)} tổng cộng</div>
-        <div class="info-title">${fmt(perPersonAmt)} cho mỗi người chơi</div>
-        <a class="info-link" onclick="switchDetailTab('vote')">Thanh toán</a>
-      </div>
-    </div>`;
-
-  return html;
 }
 
 function renderDetailVoteTab(s, sid) {

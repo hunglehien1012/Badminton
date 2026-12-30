@@ -83,7 +83,7 @@ function renderPastedSession() {
   const notes = []; // chỉ để lưu ý
   unread.forEach((line) => notes.push(`Not used: "${line}"`));
   if (date && weekday !== null && weekday !== weekdayOf(date))
-    notes.push(`${fmtDate(date)} is a ${WEEKDAY_NAMES[weekdayOf(date)]}, but the message says ${WEEKDAY_NAMES[weekday]}. Check the date.`);
+    notes.push(`${fmtDate(date, false)} is a ${WEEKDAY_NAMES[weekdayOf(date)]}, but the message says ${WEEKDAY_NAMES[weekday]}. Check the date.`);
   if (date && sessions.some((s) => s.date === date))
     notes.push("There is already a session on this date.");
   const total = costs.reduce((sum, c) => sum + c.amount, 0);

@@ -411,11 +411,3 @@ function pollVotesByOption(p) {
       .sort((a, b) => (a.at || 0) - (b.at || 0)),
   }));
 }
-// Votes for one specific option id (e.g. the default "in" / Join option)
-function pollVotesFor(p, optionId) {
-  const votes = mergedPollVotes(p);
-  return votes
-    .filter((v) => voteChoices(v).includes(optionId))
-    .sort((a, b) => (a.at || 0) - (b.at || 0));
-}
-

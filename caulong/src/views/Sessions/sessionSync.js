@@ -111,6 +111,7 @@ function refreshSessionViews() {
   const isActive = (tab) =>
     document.getElementById("tab-" + tab).classList.contains("active");
   if (isActive("members")) renderMembers();
+  if (isActive("vote")) renderPollList(); // "Create Session" / "Open Session"
   const isOpen = (id) => document.getElementById(id).classList.contains("open");
   if (isOpen("modal-settle")) renderSettle();
   if (!isOpen("modal-detail")) return;

@@ -25,11 +25,11 @@ function initials(name) {
     .slice(0, 2)
     .toUpperCase();
 }
-function fmtDate(iso) {
+function fmtDate(iso, weekday = true) {
   if (!iso) return "";
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString("en-GB", {
-    weekday: "short",
+    ...(weekday ? { weekday: "short" } : {}),
     day: "numeric",
     month: "numeric",
     year: "numeric",
