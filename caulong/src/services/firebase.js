@@ -34,8 +34,20 @@ function ensureFirebaseAuth() {
       finish(null);
     }, 20000);
     let signingIn = false;
-    fauth.onAuthStateChanged((user) => {
-      if (user) return finish(user);
+    let lastUser = null;
+    const unsubscribe = fauth.onAuthStateChanged((user) => {
+      if (user) {
+        lastUser = user;
+        return finish(user);
+      }
+      if (settled) {
+        logSessionLoss(lastUser);
+        // Phiên đã mất khi trang đang mở → bỏ kết quả cũ để lần gọi
+        // ensureFirebaseAuth() sau đăng nhập lại thay vì tưởng vẫn còn phiên.
+        unsubscribe();
+        _authReadyPromise = null;
+        return;
+      }
       if (signingIn) return; // đã có vòng retry đang chạy
       signingIn = true;
       const trySignIn = (attempt) => {
@@ -58,6 +70,19 @@ function ensureFirebaseAuth() {
   });
   return _authReadyPromise;
 }
+// SDK tự đăng xuất mà không báo lý do. Thử làm mới token của phiên vừa mất để
+// phân biệt: máy chủ từ chối (có mã lỗi) hay chỉ dữ liệu trong trình duyệt bị xóa.
+function logSessionLoss(user) {
+  if (!user) return;
+  const who = user.isAnonymous ? "anonymous" : "admin";
+  user.getIdToken(true).then(
+    () =>
+      console.warn(
+        `[auth] ${who} session lost: account still valid, so the browser's saved login was removed`,
+      ),
+    (e) => console.warn(`[auth] ${who} session lost: ${e.code || e.message}`),
+  );
+}
 // Resolves this device's Firebase Auth uid (anonymous is fine) — used to
 // stamp/verify ownership of self-serve hosted polls (creatorUid).
 async function getMyAuthUid() {
@@ -75,6 +100,33 @@ async function isAdminSessionExpired() {
   await ensureFirebaseAuth();
   const user = fauth && fauth.currentUser;
   return !!user && user.email !== ADMIN_EMAIL;
+}
+
+function isPermissionDenied(err) {
+  return /permission.?denied/i.test((err && (err.code || err.message)) || "");
+}
+// Phiên Firebase có thể mất khi trang đang mở. Khôi phục mà KHÔNG tải lại trang
+// để không mất dữ liệu đang nhập dở: làm mới token nếu vẫn là admin, nếu không
+// thì hỏi lại mã. Trả về false nếu người dùng hủy hoặc nhập sai.
+async function restoreAdminSession() {
+  let ok = false;
+  const user = fauth.currentUser;
+  if (user && user.email === ADMIN_EMAIL) {
+    ok = await user.getIdToken(true).then(
+      () => true,
+      () => false,
+    );
+  }
+  if (!ok) ok = await promptAdminLogin();
+  if (!ok) return false;
+  // Kết nối lại để database chắc chắn dùng token mới trước lệnh ghi kế tiếp.
+  fdb.goOffline();
+  fdb.goOnline();
+  document.getElementById("admin-expired-banner").hidden = true;
+  // Gắn lại các listener đã bị Firebase thu hồi (không làm gì nếu còn sống).
+  listenPolls();
+  initMembersSync();
+  return true;
 }
 
 function fbReady() {

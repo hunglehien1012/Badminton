@@ -9,10 +9,13 @@ const TESSERACT_SRI =
   "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
 let miPid = null;
 // One group per poll option found in the screenshots:
-// [{label, expected, optionId, rows: [{raw, memberId}]}]
+// [{label, expected, optionId, rows: [{raw, confidence, memberId, newName, skipped, manual}]}]
 // label/expected come from Messenger's "7 votes for Go" title (null if unread);
-// optionId "" = not chosen yet; memberId "" = skip, "new" = use raw name as is.
+// optionId "" = not chosen yet; memberId "" = nobody, "new" = create newName on save.
 let miGroups = [];
+// Open member picker: {gi, i, index}, i = null for "add someone", index = the
+// highlighted list entry (-1 = none).
+let miPicker = null;
 let miBusy = false;
 let miRun = 0; // bumped on every open, so OCR results of a closed import are dropped
 let _tesseractPromise = null;
@@ -139,13 +142,13 @@ function matchMessengerOption(label) {
 function optionKey(label) {
   return stripDiacritics(label).toLowerCase().replace(/\s+/g, " ").trim();
 }
-// Adds the text of ONE screenshot. Screenshots of the same option (a long
+// Adds the lines ({text, confidence}) of ONE screenshot. Screenshots of the same option (a long
 // list captured in parts) are merged into one group.
 function addMiImage(lines) {
   let label = null;
   let expected = null;
   const nameLines = lines.filter((line) => {
-    const m = label === null && MI_TITLE_RE.exec(line.trim());
+    const m = label === null && MI_TITLE_RE.exec(line.text.trim());
     if (!m) return true;
     expected = parseInt(m[1], 10);
     label = m[2].trim();
@@ -168,12 +171,13 @@ function addMiImage(lines) {
   const aliases = ls("hl_messenger_aliases") || {};
   const seen = new Set(group.rows.map((r) => nameKey(r.raw)));
   nameLines.forEach((line) => {
-    const raw = cleanOcrLine(line);
+    const raw = cleanOcrLine(line.text);
     const key = nameKey(raw);
     if (key.replace(/_/g, "").length < 2 || seen.has(key)) return;
     seen.add(key);
     group.rows.push({
       raw,
+      confidence: line.confidence,
       memberId: matchMessengerName(raw, miMembers(), aliases),
     });
   });
@@ -183,9 +187,12 @@ function openMessengerImport(pid) {
   if (!pollsCache[pid]) return;
   miPid = pid;
   miGroups = [];
+  miPicker = null;
   miBusy = false;
   miRun++;
-  document.getElementById("mi-status").textContent = "";
+  document.getElementById("mi-popover").hidden = true;
+  clearMiPreviews();
+  setMiStatus("");
   renderMiRows();
   openModal("modal-messenger-import");
 }
@@ -196,11 +203,11 @@ async function readMessengerImages(fileList) {
   );
   if (!files.length || miBusy) return;
   const run = miRun;
-  const status = document.getElementById("mi-status");
-  const say = (msg) => {
-    if (run === miRun) status.textContent = msg;
+  const say = (msg, tone) => {
+    if (run === miRun) setMiStatus(msg, tone);
   };
   miBusy = true;
+  addMiPreviews(files);
   renderMiRows();
   let worker = null;
   try {
@@ -214,16 +221,16 @@ async function readMessengerImages(fileList) {
       const canvas = await prepareImageForOcr(files[i]);
       const { data } = await worker.recognize(canvas);
       if (run !== miRun) return;
-      addMiImage(data.text.split("\n"));
+      addMiImage(data.lines);
     }
-    say(
-      miGroups.some((g) => g.rows.length)
-        ? "Check the names below, then save."
-        : "No names found. Try a clearer screenshot.",
-    );
+    if (miGroups.some((g) => g.rows.length)) say("");
+    else say("No names found. Try a clearer screenshot.", "warn");
   } catch (err) {
     console.error("[messenger-import]", err);
-    say("Couldn't read the image. Check your connection and try again.");
+    say(
+      "Couldn't read the image. Check your connection and try again.",
+      "warn",
+    );
   } finally {
     if (worker) worker.terminate();
     if (run === miRun) {
@@ -233,40 +240,215 @@ async function readMessengerImages(fileList) {
   }
 }
 
-function setMiRow(gi, i, memberId) {
-  miGroups[gi].rows[i].memberId = memberId;
+// ── Member picker: one floating, searchable list shared by every row ──
+const MI_CHECK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>`;
+const MI_CHEVRON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 9l-7 7-7-7"/></svg>`;
+function miAvatar(name) {
+  const tone = avatarToneFor({ name });
+  return `<span class="mi-avatar" style="background:${tone.bg};color:${tone.text}">${esc(initials(name))}</span>`;
+}
+function miTriggerId(gi, i) {
+  return `mi-trigger-${gi}-${i === null ? "add" : i}`;
+}
+function miActiveRow() {
+  return miPicker && miPicker.i !== null
+    ? miGroups[miPicker.gi].rows[miPicker.i]
+    : null;
+}
+function toggleMiPicker(gi, i) {
+  if (miPicker && miPicker.gi === gi && miPicker.i === i) {
+    closeMiPicker();
+    return;
+  }
+  miPicker = { gi, i, index: -1 };
   renderMiRows();
+  const row = miActiveRow();
+  document.getElementById("mi-skip").hidden = !row;
+  document.getElementById("mi-skip-check").hidden = !(row && row.skipped);
+  document.getElementById("mi-new-form").hidden = true;
+  const search = document.getElementById("mi-search");
+  search.value = "";
+  // Start on the current choice; with none, nothing is highlighted, so a stray
+  // Enter can't pick somebody.
+  miPicker.index = row
+    ? miPickerItems("").findIndex((m) => m.id === row.memberId)
+    : -1;
+  renderMiPickerList();
+  document.getElementById("mi-popover").hidden = false;
+  positionMiPicker();
+  search.focus();
+}
+function closeMiPicker() {
+  if (!miPicker) return;
+  const id = miTriggerId(miPicker.gi, miPicker.i);
+  miPicker = null;
+  document.getElementById("mi-popover").hidden = true;
+  renderMiRows();
+  const trigger = document.getElementById(id);
+  if (trigger) trigger.focus();
+}
+function positionMiPicker() {
+  if (!miPicker) return;
+  const pop = document.getElementById("mi-popover");
+  const r = document
+    .getElementById(miTriggerId(miPicker.gi, miPicker.i))
+    .getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: h } = pop;
+  const left = Math.min(Math.max(12, r.right - w), innerWidth - w - 12);
+  const below = r.bottom + 8;
+  const top = below + h <= innerHeight - 12 ? below : Math.max(12, r.top - h - 8);
+  pop.style.left = left + "px";
+  pop.style.top = top + "px";
+}
+// Ignores accents and case, so "hung" finds "Hùng".
+function miPickerItems(query) {
+  const q = optionKey(query);
+  return miMembers()
+    .filter((m) => optionKey(m.name).includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+}
+function renderMiPickerList() {
+  const search = document.getElementById("mi-search");
+  const query = search.value.trim();
+  const row = miActiveRow();
+  const items = miPickerItems(query);
+  const used = new Set(
+    miGroups[miPicker.gi].rows.filter((r) => r !== row).map((r) => r.memberId),
+  );
+  document.getElementById("mi-search-clear").hidden = !query;
+  const list = document.getElementById("mi-list");
+  list.innerHTML = items.length
+    ? items
+        .map((m, n) => {
+          const selected = !!row && row.memberId === m.id;
+          return `<div class="mi-item ${n === miPicker.index ? "active" : ""}" id="mi-item-${n}" role="option" aria-selected="${selected}" data-id="${esc(m.id)}" onclick="pickMiMember(this.dataset.id)">
+        ${miAvatar(m.name)}<span class="mi-item-name">${esc(m.name)}</span>
+        ${used.has(m.id) ? '<span class="mi-used">used</span>' : ""}${selected ? MI_CHECK : ""}
+      </div>`;
+        })
+        .join("")
+    : `<div class="mi-none">No members match “${esc(query)}”.<button type="button" class="mi-soft-btn" onclick="openMiNewForm()">+ Add “${esc(query)}”</button></div>`;
+  const active = document.getElementById("mi-item-" + miPicker.index);
+  if (active) {
+    active.scrollIntoView({ block: "nearest" });
+    search.setAttribute("aria-activedescendant", active.id);
+  } else search.removeAttribute("aria-activedescendant");
+}
+function onMiSearch() {
+  const has = document.getElementById("mi-search").value.trim();
+  miPicker.index = has ? 0 : -1;
+  renderMiPickerList();
+}
+function clearMiSearch() {
+  const search = document.getElementById("mi-search");
+  search.value = "";
+  onMiSearch();
+  search.focus();
+}
+function onMiSearchKey(e) {
+  if (e.isComposing) return; // Vietnamese input method still building a letter
+  const items = miPickerItems(e.target.value);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const next = miPicker.index + (e.key === "ArrowDown" ? 1 : -1);
+    miPicker.index = Math.max(0, Math.min(items.length - 1, next));
+    renderMiPickerList();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    const m = items[miPicker.index];
+    if (m) pickMiMember(m.id);
+  }
+}
+function pickMiMember(id) {
+  const row = miActiveRow();
+  if (row) Object.assign(row, { memberId: id, skipped: false });
+  else {
+    const m = members.find((x) => x.id === id);
+    miGroups[miPicker.gi].rows.push({ raw: m.name, memberId: id, manual: true });
+  }
+  closeMiPicker();
+}
+function skipMiRow() {
+  Object.assign(miActiveRow(), { memberId: "", skipped: true });
+  closeMiPicker();
+}
+function openMiNewForm() {
+  const row = miActiveRow();
+  document.getElementById("mi-new-form").hidden = false;
+  const input = document.getElementById("mi-new-name");
+  input.value =
+    document.getElementById("mi-search").value.trim() || (row ? row.raw : "");
+  positionMiPicker();
+  input.focus();
+  input.select();
+}
+// Only marks the row: the member is created when the import is saved, so
+// Cancel really does discard everything.
+function confirmMiNewMember() {
+  const name = document.getElementById("mi-new-name").value.trim();
+  if (!name) return;
+  const existing = miMembers().find((m) => nameKey(m.name) === nameKey(name));
+  if (existing) {
+    pickMiMember(existing.id);
+    return;
+  }
+  if (isNameBlocked(name)) {
+    showToast(`"${name}" isn't allowed as a name`);
+    return;
+  }
+  const row = miActiveRow();
+  const choice = { memberId: "new", newName: name, skipped: false };
+  if (row) Object.assign(row, choice);
+  else miGroups[miPicker.gi].rows.push({ raw: name, manual: true, ...choice });
+  closeMiPicker();
 }
 function setMiOption(gi, optionId) {
   miGroups[gi].optionId = optionId;
   renderMiRows();
 }
-function addMiMember(gi, id) {
-  const m = members.find((x) => x.id === id);
-  if (m) miGroups[gi].rows.push({ raw: m.name, memberId: m.id });
-  renderMiRows();
+function miRowName(r) {
+  if (r.memberId === "new") return r.newName;
+  const m = r.memberId && members.find((x) => x.id === r.memberId);
+  return m ? m.name : "";
 }
 // nameKey → name for one group; several rows can point at the same person.
 function miGroupNames(group) {
   const byKey = new Map();
   group.rows.forEach((r) => {
-    if (!r.memberId) return;
-    const m = members.find((x) => x.id === r.memberId);
-    const name = r.memberId === "new" ? r.raw : m && m.name;
+    const name = miRowName(r);
     if (name) byKey.set(nameKey(name), name);
   });
   return byKey;
 }
+function miRowHtml(r, gi, i, duplicate) {
+  const name = miRowName(r);
+  const [tone, chip] = r.skipped
+    ? ["grey", "Skipped"]
+    : duplicate
+      ? ["amber", "Duplicate"]
+      : r.memberId === "new"
+        ? ["blue", "New member"]
+        : name
+          ? ["green", "Matched"]
+          : ["red", "Unmatched"];
+  const meta = r.manual
+    ? "Added by hand"
+    : r.confidence === undefined
+      ? ""
+      : `OCR confidence: ${Math.round(r.confidence)}%`;
+  const open = !!miPicker && miPicker.gi === gi && miPicker.i === i;
+  return `<div class="mi-row ${open ? "open" : ""}">
+    <div class="mi-row-text">
+      <div class="mi-row-title"><span class="mi-raw">${esc(r.raw)}</span><span class="mi-chip ${tone}">${chip}</span></div>
+      ${meta ? `<div class="mi-meta">${meta}</div>` : ""}
+    </div>
+    <button type="button" class="mi-trigger ${duplicate ? "dup" : ""}" id="${miTriggerId(gi, i)}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="Member for ${esc(r.raw)}: ${esc(name || (r.skipped ? "skipped" : "not selected"))}" onclick="toggleMiPicker(${gi}, ${i})">
+      ${name ? `${miAvatar(name)}<span class="mi-trigger-name">${esc(name)}</span>` : `<span class="mi-trigger-name empty">${r.skipped ? "— Skip —" : "Select member…"}</span>`}${MI_CHEVRON}
+    </button>
+  </div>`;
+}
 function renderMiRows() {
   const p = pollsCache[miPid];
-  const list = miMembers().sort((a, b) => a.name.localeCompare(b.name, "vi"));
-  const memberOpts = (sel) =>
-    list
-      .map(
-        (m) =>
-          `<option value="${esc(m.id)}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`,
-      )
-      .join("");
   let total = 0;
   let missingOption = false;
   document.getElementById("mi-rows").innerHTML = miGroups
@@ -275,13 +457,21 @@ function renderMiRows() {
       total += n;
       if (n && !g.optionId) missingOption = true;
       const title = g.label === null ? "Voters" : `Messenger: ${g.label}`;
-      const count =
-        g.expected === null ? `${n} selected` : `${n} of ${g.expected} selected`;
-      return `<div class="mi-group">
+      const off = g.expected !== null && n !== g.expected;
+      const seen = {};
+      g.rows.forEach((r) => {
+        const key = nameKey(miRowName(r) || "");
+        seen[key] = (seen[key] || 0) + 1;
+      });
+      const addOpen = !!miPicker && miPicker.gi === gi && miPicker.i === null;
+      return `<section class="mi-group">
       <div class="mi-group-hd">
-        <span class="mi-raw">${esc(title)}<span class="mi-count ${g.expected !== null && n !== g.expected ? "off" : ""}">${count}</span></span>
-        <select onchange="setMiOption(${gi}, this.value)" aria-label="Vote option for ${esc(title)}">
-          <option value="">— Choose option —</option>
+        <div class="mi-row-text">
+          <div class="mi-raw">${esc(title)}</div>
+          <span class="mi-badge ${off ? "amber" : "green"}">${g.expected === null ? `${n} matched` : `${n} / ${g.expected} matched`}</span>
+        </div>
+        <select class="${g.optionId ? "" : "needed"}" onchange="setMiOption(${gi}, this.value)" aria-label="Vote option for ${esc(title)}">
+          <option value="">Choose option…</option>
           ${pollOptions(p)
             .map(
               (o) =>
@@ -291,43 +481,55 @@ function renderMiRows() {
         </select>
       </div>
       ${g.rows
-        .map(
-          (r, i) => `<div class="mi-row ${r.memberId ? "on" : ""}">
-        <span class="mi-raw">${esc(r.raw)}</span>
-        <select onchange="setMiRow(${gi}, ${i}, this.value)" aria-label="Member for ${esc(r.raw)}">
-          <option value="">— Skip —</option>
-          <option value="new" ${r.memberId === "new" ? "selected" : ""}>Use this name as is</option>
-          ${memberOpts(r.memberId)}
-        </select>
-      </div>`,
-        )
+        .map((r, i) => {
+          const name = miRowName(r);
+          return miRowHtml(r, gi, i, !!name && seen[nameKey(name)] > 1);
+        })
         .join("")}
-      <select class="mi-add" onchange="addMiMember(${gi}, this.value)" aria-label="Add a missing member">
-        <option value="">+ Add someone who was missed…</option>${memberOpts("")}
-      </select>
-    </div>`;
+      <button type="button" class="mi-add" id="${miTriggerId(gi, null)}" aria-haspopup="listbox" aria-expanded="${addOpen}" onclick="toggleMiPicker(${gi}, null)"><span class="mi-plus">+</span>Add someone who was missed…</button>
+    </section>`;
     })
     .join("");
+  document.getElementById("mi-intro").hidden = !miGroups.length;
+  document.getElementById("mi-empty").hidden = miBusy || miGroups.length > 0;
   const btn = document.getElementById("mi-save-btn");
   btn.disabled = miBusy || total === 0 || missingOption;
   btn.textContent = missingOption
     ? "Choose an option first"
     : total
-      ? `Save ${total} vote${total > 1 ? "s" : ""}`
+      ? `Save (${total})`
       : "Save";
+}
+function setMiStatus(msg, tone) {
+  const el = document.getElementById("mi-status");
+  el.textContent = msg;
+  el.className = tone || "";
+}
+function clearMiPreviews() {
+  const wrap = document.getElementById("mi-previews");
+  wrap.querySelectorAll("img").forEach((img) => URL.revokeObjectURL(img.src));
+  wrap.innerHTML = "";
+}
+function addMiPreviews(files) {
+  const wrap = document.getElementById("mi-previews");
+  files.forEach((f) => {
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(f);
+    img.alt = f.name || "Pasted screenshot";
+    wrap.appendChild(img);
+  });
+}
+function onMiDrag(e) {
+  e.preventDefault();
+  const over = e.type === "dragover";
+  e.currentTarget.classList.toggle("over", over);
+  if (e.type === "drop") readMessengerImages(e.dataTransfer.files);
 }
 
 async function saveMessengerImport() {
   const pid = miPid;
   const p = pollsCache[pid];
   if (!p || miBusy) return;
-  const blocked = miGroups
-    .flatMap((g) => g.rows)
-    .find((r) => r.memberId === "new" && isNameBlocked(r.raw));
-  if (blocked) {
-    showToast(`"${blocked.raw}" isn't allowed as a name`);
-    return;
-  }
   // Collect per person first: one person may appear under several options.
   const people = new Map(); // nameKey → {name, optionIds}
   for (const g of miGroups) {
@@ -373,12 +575,24 @@ async function saveMessengerImport() {
   renderMiRows();
   try {
     if (changes.length) {
-      await ensureFirebaseAuth();
-      await fdb.ref(POLLS_ROOT + "/" + pid).update(updates);
+      // Session died while the page was open: sign in again first. Cancelling
+      // leaves the list on screen.
+      if ((await isAdminSessionExpired()) && !(await restoreAdminSession()))
+        return;
+      const save = () => fdb.ref(POLLS_ROOT + "/" + pid).update(updates);
+      try {
+        await save();
+      } catch (err) {
+        // Still signed in here, but Firebase rejected the token: retry once.
+        if (!isPermissionDenied(err)) throw err;
+        if (!(await restoreAdminSession())) return;
+        await save();
+      }
       changes.forEach(([name, labels]) =>
         logVoteChangeEvent(pid, name, labels, []),
       );
     }
+    createMiNewMembers();
     rememberMessengerNames(p);
     closeModal("modal-messenger-import");
     const already = people.size - changes.length;
@@ -396,6 +610,20 @@ async function saveMessengerImport() {
     renderMiRows();
   }
 }
+// Names typed into "Add as new member" join the member list as Casual.
+function createMiNewMembers() {
+  const rows = miGroups.flatMap((g) => g.rows).filter((r) => r.memberId === "new");
+  if (!rows.length) return;
+  rows.forEach((r) => {
+    let m = members.find((x) => nameKey(x.name) === nameKey(r.newName));
+    if (!m) {
+      m = { id: uid(), name: r.newName, type: "casual" };
+      members.push(m);
+    }
+    r.memberId = m.id;
+  });
+  saveMembers();
+}
 // Remember who each Messenger name is, and which app option each Messenger
 // option stands for (e.g. "Sủi" → "Bận"), so next time needs no choosing.
 function rememberMessengerNames(p) {
@@ -403,7 +631,7 @@ function rememberMessengerNames(p) {
   const optionAliases = ls("hl_messenger_option_aliases") || {};
   miGroups.forEach((g) => {
     g.rows.forEach((r) => {
-      if (r.memberId && r.memberId !== "new")
+      if (r.memberId && !r.manual)
         aliases[nameKey(r.raw)] = r.memberId;
     });
     const option = pollOptions(p).find((o) => o.id === g.optionId);
@@ -422,3 +650,22 @@ document.addEventListener("paste", (e) => {
     readMessengerImages(e.clipboardData.files);
   }
 });
+// While the picker is open, a click elsewhere or Escape closes only the picker.
+document.addEventListener(
+  "click",
+  (e) => {
+    if (!miPicker || !e.target.isConnected) return;
+    if (e.target.closest("#mi-popover, .mi-trigger, .mi-add")) return;
+    e.stopPropagation();
+    e.preventDefault();
+    closeMiPicker();
+  },
+  true,
+);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !e.isComposing) closeMiPicker();
+});
+window.addEventListener("resize", positionMiPicker);
+document
+  .querySelector("#modal-messenger-import .modal-bd")
+  .addEventListener("scroll", positionMiPicker);

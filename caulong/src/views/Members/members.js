@@ -74,6 +74,8 @@ async function initMembersSync() {
     },
     (err) => {
       console.error("[name-picker] initMembersSync(): FAILED to read", MEMBERS_ROOT, "—", err);
+      _membersSyncStarted = false; // Firebase dropped this listener; allow re-attaching
+      if (ls("hl_admin") && isPermissionDenied(err)) showAdminExpiredBanner();
     },
   );
 }

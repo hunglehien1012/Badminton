@@ -185,11 +185,13 @@ async function evaluateAdminAttempt(code) {
   };
 }
 
-async function adminLogin() {
+// Asks for the admin code and signs in. Returns true on success; does not
+// reload, so callers can continue what they were doing.
+async function promptAdminLogin() {
   const gate = await evaluateAdminAttempt();
   if (!gate.ok) {
     showToast(gate.message);
-    return;
+    return false;
   }
   const p = await showPrompt({
     title: "Brian Access",
@@ -198,7 +200,7 @@ async function adminLogin() {
     confirmText: "Log in",
     cancelText: "Cancel",
   });
-  if (p === null) return;
+  if (p === null) return false;
   const result = await evaluateAdminAttempt(p);
   if (result.ok) {
     ss("hl_admin", 1);
@@ -211,10 +213,13 @@ async function adminLogin() {
         fauth.currentUser.uid,
       );
     }
-    location.href = location.pathname;
-  } else {
-    showToast(result.message);
+    return true;
   }
+  showToast(result.message);
+  return false;
+}
+async function adminLogin() {
+  if (await promptAdminLogin()) location.href = location.pathname;
 }
 
 function avatarStack(arr) {
