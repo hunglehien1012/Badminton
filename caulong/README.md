@@ -33,6 +33,7 @@ caulong_stg/
 │   │   ├── modal.js
 │   │   ├── toast.js
 │   │   ├── leftEarly.js     # Mục "Court price & leaving early" (trang quản lý vote + form buổi chơi)
+│   │   ├── timeMenu.js      # Danh sách chọn giờ gọn, dùng trong leftEarly.js
 │   │   └── confirmDialog.js
 │   ├── layout/
 │   │   ├── tabs.js          # Điều hướng tab (Sessions/Members/Export/Vote)
@@ -104,10 +105,10 @@ npx serve .
 
 ## Cập nhật website
 
-GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 6 lên 7 (chạy trong thư mục `caulong`):
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 7 lên 8 (chạy trong thư mục `caulong`):
 
 ```bash
-perl -pi -e 's/\?v=6"/?v=7"/g' index.html
+perl -pi -e 's/\?v=7"/?v=8"/g' index.html
 ```
 
 ## Lộ trình nâng cấp (gợi ý)

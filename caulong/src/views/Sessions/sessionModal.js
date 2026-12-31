@@ -44,6 +44,7 @@ function openNewSession() {
     .map((m) => m.id);
   tempCosts.forEach((c) => (c.memberIds = [...fixedIds]));
   renderCostLines();
+  collapseMemberGroups();
   renderModalMembers();
   startSessionLeftEarly(null);
   setTypedAmounts(null);
@@ -75,12 +76,15 @@ function openEditSession(sid) {
     tempMembers.push({
       id,
       name,
+      // Someone since removed from the club has no type any more.
+      type: gm ? gm.type : "casual",
       included: savedIds.includes(id),
       guestCount: sm && sm.guestCount ? sm.guestCount : 0,
       noShowCount: sm && sm.noShowCount ? sm.noShowCount : 0,
     });
   });
   renderCostLines();
+  collapseMemberGroups();
   renderModalMembers();
   startSessionLeftEarly(s.play);
   setTypedAmounts(s.amounts);
@@ -230,7 +234,7 @@ function toggleAllCostMembers(cid) {
 // separate member entry. Cost splitting weighs this member up accordingly.
 function guestStepperHtml(m) {
   const n = m.guestCount || 0;
-  return `<span class="ms-stepper" title="Guests this member is bringing (folded into their own cost share)">
+  return `<span class="ms-stepper" data-label="Guests" title="Guests this member is bringing (folded into their own cost share)">
     <button type="button" class="ms-stepper-btn" onclick="changeGuestCount('${m.id}',-1)">−</button>
     <span class="ms-stepper-badge ms-stepper-badge-guest">+${n}</span>
     <button type="button" class="ms-stepper-btn" onclick="changeGuestCount('${m.id}',1)">+</button>
@@ -253,7 +257,7 @@ function changeGuestCount(mid, delta) {
 function noShowStepperHtml(m) {
   const n = m.noShowCount || 0;
   const weight = 1 + (m.guestCount || 0);
-  return `<span class="ms-stepper" title="How many of this member's own weight (self + guests) were no-shows">
+  return `<span class="ms-stepper" data-label="No-shows" title="How many of this member's own weight (self + guests) were no-shows">
     <button type="button" class="ms-stepper-btn" onclick="changeNoShowCount('${m.id}',-1)">−</button>
     <span class="ms-stepper-badge ${n > 0 ? "ms-stepper-badge-noshow" : ""}">${n}</span>
     <button type="button" class="ms-stepper-btn" onclick="changeNoShowCount('${m.id}',1)" ${n >= weight ? "disabled" : ""}>+</button>
@@ -275,37 +279,45 @@ function renderModalMembers() {
   }
   const fixed = tempMembers.filter((m) => m.type !== "casual");
   const casual = tempMembers.filter((m) => m.type === "casual");
-  let html = "";
-  if (fixed.length > 0) {
-    html += `<div class="ms-group-title ms-group-title-fixed">★ Fixed (always included)</div>`;
-    html += fixed
-      .map(
-        (m) => `
-      <div class="ms-member-row">
-        <span class="ms-check checked disabled"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg></span>
-        <label class="ms-member-name">${esc(m.name)}</label>
-        ${guestStepperHtml(m)}
-        ${noShowStepperHtml(m)}
-      </div>`,
-      )
-      .join("");
-  }
-  if (casual.length > 0) {
-    html += `<div class="ms-group-title ms-group-title-casual">🏃 Casual</div>`;
-    html += casual
-      .map(
-        (m) => `
+  wrap.innerHTML =
+    memberGroupHtml("fixed", "★ Fixed", fixed) +
+    memberGroupHtml("casual", "🏃 Casual", casual);
+  renderLeftEarly();
+}
+
+// One collapsible group of the Participants list. The header counts who is in
+// the session, so the list can stay closed.
+function memberGroupHtml(type, title, list) {
+  if (list.length === 0) return "";
+  const open = memberGroupsOpen[type];
+  const rows = list
+    .map(
+      (m) => `
       <div class="ms-member-row">
         <span class="ms-check ${m.included ? "checked" : ""}" onclick="toggleModalMember('${m.id}',${!m.included})"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg></span>
-        <label class="ms-member-name">${esc(m.name)}</label>
+        <label class="ms-member-name" onclick="toggleModalMember('${m.id}',${!m.included})">${esc(m.name)}</label>
         ${guestStepperHtml(m)}
         ${noShowStepperHtml(m)}
       </div>`,
-      )
-      .join("");
-  }
-  wrap.innerHTML = html;
-  renderLeftEarly();
+    )
+    .join("");
+  return `<button type="button" class="ms-group-title ms-group-title-${type}" id="ms-group-btn-${type}" aria-expanded="${open}" aria-controls="ms-group-${type}" onclick="toggleMemberGroup('${type}')">
+      <span>${title}</span>
+      <span class="ms-group-count">${list.filter((m) => m.included).length}/${list.length} joined</span>
+      <svg class="ms-group-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+    </button>
+    <div class="ms-group-body" id="ms-group-${type}" ${open ? "" : "hidden"}>${rows}</div>`;
+}
+
+function toggleMemberGroup(type) {
+  const open = (memberGroupsOpen[type] = !memberGroupsOpen[type]);
+  document.getElementById(`ms-group-btn-${type}`).setAttribute("aria-expanded", open);
+  document.getElementById(`ms-group-${type}`).hidden = !open;
+}
+
+// Both groups start closed each time the form opens.
+function collapseMemberGroups() {
+  memberGroupsOpen = { fixed: false, casual: false };
 }
 
 function toggleModalMember(mid, checked) {
@@ -318,8 +330,14 @@ function toggleModalMember(mid, checked) {
         c.memberIds = c.memberIds.filter((id) => id !== mid);
       });
       removeLeftEarly(mid);
+    } else if (m.type !== "casual") {
+      // Fixed members share every cost by default, as in a new session.
+      tempCosts.forEach((c) => {
+        if (!c.memberIds.includes(mid)) c.memberIds.push(mid);
+      });
     }
     renderCostLines();
+    renderModalMembers();
   }
 }
 
@@ -334,6 +352,7 @@ function addInlineMember() {
   tempMembers.push({ ...newMember, included: true, guestCount: 0, noShowCount: 0 });
   inp.value = "";
   // Casual: NOT auto-added to cost lines (must be ticked manually)
+  memberGroupsOpen.casual = true; // show the name just added
   renderModalMembers();
   renderCostLines();
 }

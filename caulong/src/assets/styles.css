@@ -356,7 +356,7 @@ body.host-mode #host-view{display:block}
 .fb-opt-editing{cursor:text;border-color:var(--border-s)}
 
 /* INPUTS */
-input[type=text],input[type=number],input[type=date],select,textarea{font-family:inherit;font-size:13px;border:1px solid var(--border);border-radius:var(--rs);padding:7px 10px;background:var(--bg);color:var(--text);outline:none;transition:border-color .15s;width:100%}
+input[type=text],input[type=number],input[type=date],input[type=url],select,textarea{font-family:inherit;font-size:13px;border:1px solid var(--border);border-radius:var(--rs);padding:7px 10px;background:var(--bg);color:var(--text);outline:none;transition:border-color .15s;width:100%}
 input:focus,select:focus,textarea:focus{border-color:var(--green)}
 .input-row{display:flex;gap:8px;align-items:center}
 .input-row input,.input-row select{flex:1}
@@ -622,23 +622,42 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .ns-row-extra{font-size:11px;color:var(--hint);flex-shrink:0}
 /* "Left early" section (vote Manage page + session form) */
 .le-hint{font-size:12px;color:var(--muted)}
-.le-box{border:1px solid var(--border);border-radius:var(--rs);padding:10px 12px}
-.le-row{display:flex;align-items:center;gap:8px;padding:5px 0}
-.le-name{flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.le-row select{width:auto;flex:none;font-size:13px;padding:7px 8px}
-.le-add{margin:6px 0;font-size:13px}
-.le-remove{flex:none;width:30px;height:32px;border:none;background:none;color:var(--muted);font-size:18px;cursor:pointer}
-.le-remove:hover{color:var(--coral)}
-.le-title{margin-top:8px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;font-weight:600;color:var(--muted)}
-.le-row .le-price{flex:1;min-width:0;width:auto;text-align:right;font-size:13px;padding:7px 8px}
-.le-add-price{margin:4px 0}
-.le-total{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px;padding-top:10px;border-top:1px solid var(--border);font-size:13px}
+.le-box{border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.le-section{display:flex;flex-direction:column;gap:10px;padding:16px}
+.le-section+.le-section{border-top:1px solid var(--border)}
+.le-section.le-time{flex-flow:row wrap;align-items:center;justify-content:space-between}
+.le-title{font-size:14px;font-weight:600;color:var(--text)}
+.le-box .le-hint{font-size:13px}
+.le-controls{display:flex;align-items:center;gap:8px;min-width:0}
+.le-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:8px 8px 8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
+.le-name{flex:1 1 60px;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.le-box .le-section select,.tm-btn{height:38px;border:1px solid var(--border-s);border-radius:8px;background-color:var(--surface);color:var(--text);font-family:inherit;font-size:14px;font-weight:500}
+.le-box .le-section select{appearance:none;-webkit-appearance:none;width:auto;padding:0 34px 0 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378879E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.le-box .le-section select.le-add{width:100%;height:42px}
+.le-price-wrap{flex:1 1 170px}
+.le-box .le-row .le-price{flex:1;min-width:0;width:auto;height:38px;padding:0 12px;border:1px solid var(--border-s);border-radius:8px;background:var(--surface);text-align:right;font-size:14px}
+.le-remove{flex:none;width:34px;height:34px;border:none;border-radius:8px;background:none;color:var(--muted);font-size:14px;cursor:pointer}
+.le-remove:hover{color:var(--coral);background:var(--surface)}
+.le-box .le-add-price{align-self:flex-start;height:38px;padding:0 14px;border-radius:8px;font-size:14px}
+.le-total{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);font-size:14px}
 .le-ok{color:var(--green);font-weight:600}
-.le-slot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;font-size:13px}
-.le-courts{display:flex;align-items:center;gap:6px;flex:none;font-size:13px}
-.le-courts>span{min-width:52px;text-align:center}
-.le-courts button{width:32px;height:32px;border:1px solid var(--border-s);border-radius:8px;background:var(--surface);color:var(--text);font-size:16px;cursor:pointer}
+.le-slot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;font-size:14px}
+.le-slot-info{flex:1 1 200px;line-height:1.5}
+.le-courts{display:flex;align-items:center;gap:8px;flex:none;font-size:14px;font-weight:500}
+.le-courts>span{min-width:60px;text-align:center}
+.le-courts button{width:36px;height:36px;border:1px solid var(--border-s);border-radius:8px;background:var(--surface);color:var(--text);font-size:16px;cursor:pointer}
+.le-courts button:hover:not(:disabled){background:var(--bg)}
 .le-courts button:disabled{opacity:.35;cursor:not-allowed}
+/* Time dropdown (components/timeMenu.js) */
+.tm-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 12px;white-space:nowrap;cursor:pointer}
+.tm-btn svg{flex:none;color:var(--muted)}
+.tm-btn:hover{background-color:var(--bg)}
+.tm-btn[aria-expanded=true],.tm-btn:focus-visible,.le-box .le-section select:focus-visible{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,158,117,.2)}
+.tm-menu{position:fixed;z-index:510;overflow-y:auto;overscroll-behavior:contain;padding:4px 0;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-family:'Inter',-apple-system,sans-serif;box-shadow:0 12px 32px rgba(15,23,42,.25);scrollbar-width:thin}
+.tm-item{display:block;position:relative;width:100%;min-height:38px;padding:8px 14px 8px 36px;border:none;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;white-space:nowrap;cursor:pointer}
+.tm-item:hover,.tm-item:focus{outline:none;background:var(--bg)}
+.tm-item[aria-selected=true]{font-weight:600;background:var(--bg)}
+.tm-item[aria-selected=true]::before{content:"✓";position:absolute;left:14px}
 .ns-empty{padding:14px 12px;text-align:center;font-size:12px;color:var(--hint)}
 
 /* ─── MANAGE YOUR VOTE — field label/input style (Name/Description reference) ─── */
@@ -847,7 +866,11 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 #modal-session .share-member.on{background:#1E7A47;border-color:#1E7A47;color:#fff}
 #modal-session .share-all{border-color:var(--bd-c7cbc0);color:var(--fg-1c231e)}
 #modal-session .share-all.on{background:#1E7A47;border-color:#1E7A47;color:#fff}
-#modal-session .ms-group-title{font-size:12.5px;font-weight:700;padding:4px 0 8px}
+#modal-session .ms-group-title{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;margin-bottom:6px;border:1.5px solid var(--bd-e4e5e0);border-radius:12px;background:var(--surface);font-family:inherit;font-size:13px;font-weight:700;text-align:left;cursor:pointer}
+#modal-session .ms-group-count{margin-left:auto;font-weight:600;color:var(--fg-6b7368)}
+#modal-session .ms-group-chevron{flex:none;color:var(--fg-6b7368);transition:transform .2s}
+#modal-session .ms-group-title[aria-expanded=true] .ms-group-chevron{transform:rotate(180deg)}
+#modal-session .ms-group-body{margin-bottom:12px}
 #modal-session .ms-group-title-fixed{color:var(--fg-b27a1e)}
 #modal-session .ms-group-title-casual{color:var(--fg-7c8578)}
 #modal-session .ms-member-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg-fafaf8);border:1.5px solid var(--bd-e4e5e0);flex-wrap:wrap;margin-bottom:6px}
@@ -855,7 +878,6 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 #modal-session .ms-check svg{opacity:0}
 #modal-session .ms-check.checked{background:var(--bg-16294a);border-color:var(--bd-16294a)}
 #modal-session .ms-check.checked svg{opacity:1}
-#modal-session .ms-check.disabled{cursor:not-allowed;opacity:.7}
 #modal-session .ms-member-name{font-family:'Manrope',sans-serif;font-weight:700;font-size:14px;color:var(--fg-1c231e);flex:1;min-width:70px}
 #modal-session .ms-stepper{display:inline-flex;align-items:center;gap:6px;flex:none}
 #modal-session .ms-stepper-btn{width:34px;height:34px;border-radius:9px;border:1.5px solid var(--bd-e4e5e0);background:var(--surface);color:var(--fg-6b7368);font-weight:700;font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
@@ -1035,4 +1057,129 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
   .lg-actions button{margin:0;padding:9px 14px}
   .lg-settle,.lg-cleared{flex:1}
   .lg-cleared{padding:9px 0}
+}
+
+/* ═══════════════ PHONES ═══════════════
+   Tuned on a Galaxy S22 Ultra (384px wide). Goals: at least 44px for anything
+   you tap (40px where space is tight), no text you read under 12px, dialogs as
+   bottom sheets with their buttons always in view. Keep this block last. */
+@media(max-width:520px){
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  button,select,[onclick]{touch-action:manipulation}
+  .page{padding:16px 14px 88px}
+  #voter-view,#host-view{padding:12px}
+  .card-bd,#tab-vote .card-bd,#tab-export .card-bd{padding:16px}
+  #tab-vote #vote-create-card .card-hd,#tab-export .card-hd{padding:16px}
+
+  /* Text: small sizes written inline too, but never inside the exported image */
+  :is([style*="font-size:10px"],[style*="font-size:11px"],[style*="font-size:11.5px"],[style*="font-size:12px"]):not(#img-export-area *){font-size:13px!important}
+  .badge-pill,.count-bubble,.badge-paid-sm,.session-date-badge .mon,.lg-badge{font-size:12px}
+  .stat-label,.sec-label,label.field-label,#tab-vote label.field-label,#tab-export label.field-label,#ps-preview .field-label,#tab-vote .vp-group-title,.lg-label,.lg-table td[data-label]::before{font-size:12px}
+  .stat-sub,.month-sub,.session-info,.session-total small,.prog-label,.pi-detail,.pi-count,.pi-noshow,.cost-card-detail,.settle-row small,.le-hint,.lg-sub,#tab-vote .vp-join-count,#voter-view .pi-noshow,#voter-view .pi-count{font-size:13px}
+  .session-name,.pi-name,.session-total{font-size:15px}
+  .nav-tab{font-size:12px}
+
+  .badge-pill[style*="font-size:9px"]{font-size:12px!important}
+
+  /* Buttons and fields */
+  .btn{min-height:44px;justify-content:center;font-size:14px}
+  .btn-sm,.btn-xs,#tab-export .btn-xs{min-height:42px;padding:0 12px;font-size:13px}
+  .header-inner .btn-sm{min-height:40px;padding:0 10px;font-size:13px}
+  .btn-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;padding:0}
+  input:not([type=checkbox]):not([type=file]),select,textarea{min-height:44px;font-size:16px!important}
+  .confirm-btn,.jira-btn{min-height:46px;font-size:15px}
+
+  /* Dialogs */
+  .modal-backdrop{align-items:flex-end;padding:12px 0 0}
+  .modal,#modal-session .modal,#modal-messenger-import .modal{max-width:none;max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);border-radius:20px 20px 0 0;overscroll-behavior:contain}
+  .modal-hd,#modal-session .modal-hd,#modal-host-create .modal-hd{position:sticky;top:0;z-index:3;padding:8px 8px 8px 16px}
+  .modal-hd,#modal-session .modal-hd{background:var(--surface)}
+  .modal-title{font-size:17px}
+  .modal-bd,#modal-session .modal-bd{padding:16px}
+  .modal-ft,#modal-session .modal-ft{position:sticky;bottom:0;z-index:3;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--surface)}
+  .modal-ft .btn{flex:1 1 auto;min-height:48px;padding:0 10px;font-size:15px}
+  #modal-detail .modal-ft .btn{padding:0 6px;font-size:14px;white-space:nowrap}
+  #settle-list{max-height:none}
+
+  /* Sessions */
+  .stats-row{gap:8px}
+  .stats-row .stat-card:first-child{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}
+  .stats-row .stat-card:first-child>*{margin:0}
+  #tab-sessions .stat-value{font-size:21px}
+  #tab-sessions>.stats-row+div .btn{flex:1 1 auto;margin:0;padding:0 12px}
+  .month-header,.session-item{min-height:60px}
+  .btn-pay-toggle,#settle-list .btn-pay-toggle{min-height:42px;padding:0 16px;font-size:14px;font-weight:600}
+  .btn-undo-pay{min-height:42px;padding:0 14px;font-size:13px}
+
+  /* New / edit session: the cost name gets its own line */
+  #modal-session .cost-line{padding:12px}
+  #modal-session .cost-line-inputs{flex-wrap:wrap;gap:8px}
+  #modal-session input.cost-name-inp{flex:1 1 calc(100% - 60px)}
+  #modal-session .cost-del{order:1}
+  #modal-session input.cost-qty-inp{order:2;flex:1 1 0}
+  #modal-session .cost-input-wrap{order:3;flex:2 1 0}
+  #modal-session .cost-input-wrap input{padding-right:28px}
+  #modal-session .cost-input-wrap .unit,#modal-session .cost-display,#modal-session .cost-apply-label{font-size:13px}
+  .share-toggle{gap:8px}
+  #modal-session .share-member{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;font-size:14px}
+  #modal-session .ms-maps-toggle{min-height:44px;margin-bottom:0;font-size:14px}
+  #modal-session .ms-group-title{min-height:48px;font-size:14px}
+  #modal-session .ms-check{width:28px;height:28px}
+  #modal-session .ms-member-name{flex:1 1 calc(100% - 40px);min-height:36px;display:flex;align-items:center;font-size:15px}
+  #modal-session .ms-stepper{flex:1 1 0;flex-wrap:wrap}
+  #modal-session .ms-stepper::before{content:attr(data-label);flex:0 0 100%;font-size:12px;color:var(--fg-6b7368)}
+  #modal-session .ms-stepper-btn{width:44px;height:44px;font-size:18px}
+
+  /* Court price & leaving early */
+  .le-section{padding:14px 12px}
+  .tm-btn,.le-box .le-section select,.le-box .le-row .le-price,.le-box .le-add-price{height:44px;font-size:15px}
+  .le-remove,.le-courts button{width:44px;height:44px}
+  .le-courts,.le-slot,.le-title{font-size:15px}
+  .tm-item{min-height:44px;font-size:16px}
+
+  /* Members */
+  .lg-tabs button{min-height:40px;padding:0 6px;font-size:14px}
+  .lg-add-btn{min-height:44px;font-size:14px}
+  .lg-table .lg-name{font-size:16px}
+  .lg-table td{font-size:15px}
+  .lg-actions button{min-height:44px;font-size:14px}
+  .lg-del{min-width:44px}
+  .lg-cleared{display:flex;align-items:center;font-size:13px}
+
+  /* Export: the filters scroll away, otherwise they cover half the list */
+  #export-sticky{position:static!important}
+  #tab-export{padding-bottom:40px!important}
+  #tab-export .btn-xs,#tab-export label.field-label{white-space:nowrap}
+  #tab-export label.field-label{letter-spacing:.02em}
+  #tab-export div:has(>div>.btn-xs){flex-wrap:wrap;gap:6px}
+  #tab-export input[type=date]{font-weight:500}
+  #tab-export .export-stats{font-size:13px}
+
+  /* Votes (admin) */
+  #tab-vote .poll-item{padding:16px}
+  #tab-vote .poll-item .btn-green{flex:1 1 100%;min-height:46px;font-size:15px}
+  #tab-vote .vp-group-buttons{display:grid;grid-template-columns:1fr 1fr}
+  #tab-vote .vp-group-buttons>*{width:100%;min-width:0;margin:0}
+  #tab-vote .vp-group-buttons select,#tab-vote .mi-import-btn{grid-column:1/-1}
+  #tab-vote .vp-group-buttons select{padding:0 12px!important;font-size:14px!important;border-radius:10px!important}
+  #vote-create-btn{flex:1}
+  .vp-option-del{margin:-10px -10px -10px 0}
+
+  /* Vote page: darker grey text, bigger tabs and links */
+  #voter-view{--muted:#5C6A61;--hint:#6F7C74}
+  #voter-view .vv-tab{min-height:46px;padding:0 4px;font-size:13.5px}
+  #vv-body button[onclick^=setVoterLang]{min-width:44px;min-height:38px}
+  #vv-body [onclick^=toggleVoteLog]{min-height:44px}
+  #voter-view .badge-pill[onclick]{min-height:40px;padding:0 14px;font-size:13px}
+  .info-row .info-link{display:inline-flex;align-items:center;min-height:44px;margin-top:0;font-size:14px}
+  .info-copy-btn{width:44px;height:44px}
+  #vv-modal-body [onclick^=pickVoterAvatar]::after{content:"";position:absolute;inset:-6px}
+  .vv-footer-links{display:flex;flex-wrap:wrap;justify-content:center;font-size:0}
+  .vv-footer-links span{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px!important}
+
+  /* Manage your vote */
+  .hm-cost-remove{width:44px;height:44px}
+  .ns-trigger{min-height:44px}
+  .host-view-hd .theme-toggle{display:inline-flex;align-items:center;min-height:40px;padding:0 6px;font-size:13px}
+  .host-view-hd{padding:8px 12px 8px 16px}
 }
