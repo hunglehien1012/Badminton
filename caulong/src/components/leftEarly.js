@@ -107,9 +107,9 @@ function setPlayStart(start) {
 function setPlayMinutes(minutes) {
   editSlots((play) => {
     play.minutes = +minutes;
-    const late = play.early.filter((e) => e.out >= play.minutes);
-    late.forEach((e) => (e.out = Math.max(15, play.minutes - 30)));
-    if (late.length) showToast("Leaving times moved — please check them");
+    play.early
+      .filter((e) => e.out >= play.minutes)
+      .forEach((e) => (e.out = Math.max(15, play.minutes - 30)));
   });
   leftEarlyChanged();
 }
@@ -154,30 +154,105 @@ function changeSlotCourts(from, delta) {
   leftEarly.play.courts["m" + from] = Math.max(1, slot.courts + delta);
   leftEarlyChanged();
 }
-// The time dropdowns. `which` is the price's index or the person's key.
-function openPlayTimes(btn, kind, which) {
+// What a time field can be set to. which: the price's index or the person's key.
+function playTimeField(el) {
   const { play } = leftEarly;
-  const times = (from, to, label) => {
+  const { kind, which } = el.closest(".tm-field").firstElementChild.dataset;
+  const times = (from, to, start, label = clockLabel) => {
     const list = [];
-    for (let m = from; m <= to; m += 15) list.push({ value: m, label: label(m) });
+    for (let m = from; m <= to; m += 15)
+      list.push({ value: m, label: label(start + m), clock: (start + m) % 1440 });
     return list;
   };
-  const sinceStart = (m) => clockLabel(play.start + m);
   if (kind === "start")
-    openTimeMenu(btn, times(0, 1425, clockLabel), play.start, setPlayStart);
-  else if (kind === "end")
-    openTimeMenu(btn, times(30, 480, (m) => endTimeLabel(play, m)), play.minutes, setPlayMinutes);
-  else if (kind === "price")
-    openTimeMenu(btn, times(0, 1425, clockLabel), play.prices[which].from, (m) =>
-      setCourtPriceFrom(which, m),
-    );
-  else
-    openTimeMenu(
-      btn,
-      times(15, play.minutes - 15, sinceStart),
-      play.early.find((e) => e.key === which).out,
-      (m) => setLeftEarlyTime(which, m),
-    );
+    return { kind, options: times(0, 1425, 0), selected: play.start, set: setPlayStart };
+  if (kind === "end")
+    return {
+      kind,
+      options: times(30, 480, play.start, (m) => endTimeLabel(play, m - play.start)),
+      selected: play.minutes,
+      set: setPlayMinutes,
+    };
+  if (kind === "price")
+    return {
+      kind,
+      options: times(0, 1425, 0),
+      selected: play.prices[which].from,
+      set: (m) => setCourtPriceFrom(which, m),
+    };
+  return {
+    kind,
+    options: times(15, play.minutes - 15, play.start),
+    selected: play.early.find((e) => e.key === which).out,
+    set: (m) => setLeftEarlyTime(which, m),
+  };
+}
+function openPlayTimes(btn) {
+  const field = playTimeField(btn);
+  const before = copyPlay();
+  openTimeMenu(btn, field.options, field.selected, (value) =>
+    applyPlayTime(field, before, value),
+  );
+}
+function copyPlay() {
+  return JSON.parse(JSON.stringify(leftEarly.play));
+}
+function applyPlayTime(field, before, value) {
+  leftEarly.play = JSON.parse(JSON.stringify(before));
+  field.set(value);
+  if (field.kind === "end") warnMovedLeavers(before);
+}
+// A shorter game can push people's leaving times forward.
+function warnMovedLeavers(before) {
+  const moved = leftEarly.play.early.some((e, i) => e.out !== before.early[i].out);
+  if (moved) showToast("Leaving times moved — please check them");
+}
+// Typing a time. Every key starts again from `before`: on the way to "10:30",
+// the "1" must not push anybody's leaving time around.
+let timeTyping = null; // { el, before, match, edited }
+function startTimeTyping(el) {
+  timeTyping = { el, before: copyPlay(), match: null, edited: false };
+  el.select();
+}
+function typePlayTime(el) {
+  if (!timeTyping || timeTyping.el !== el) return;
+  const { before } = timeTyping;
+  leftEarly.play = JSON.parse(JSON.stringify(before));
+  const field = playTimeField(el);
+  const match = matchTime(el.value, field.options);
+  timeTyping.edited = true;
+  timeTyping.match = match;
+  if (match) field.set(match.value);
+  else leftEarlyChanged();
+  openTimeMenu(
+    el,
+    field.options,
+    match ? match.value : field.selected,
+    (value) => applyPlayTime(field, before, value),
+    true,
+  );
+}
+function endTimeTyping(el) {
+  if (!timeTyping || timeTyping.el !== el) return;
+  const { before, match, edited } = timeTyping;
+  timeTyping = null;
+  if (!edited) return;
+  renderLeftEarly(); // shows the matched time instead of what was typed
+  if (!match) {
+    if (el.value) showToast("Type a time such as 8:30");
+  } else if (match.far) showToast("Closest available time: " + match.label);
+  else if (el.dataset.kind === "end") warnMovedLeavers(before);
+}
+function onTimeFieldKey(e, el) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    closeTimeMenu();
+    el.blur();
+  } else if (e.key === "ArrowDown" && !timeMenu) {
+    e.preventDefault();
+    e.stopPropagation();
+    openPlayTimes(el.nextElementSibling);
+  }
 }
 function endTimeLabel(play, minutes) {
   const hours = (minutes / 60).toFixed(2).replace(/\.?0+$/, "");
@@ -224,7 +299,7 @@ function renderLeftEarly() {
     .map(
       (p, i) => `<div class="le-row">
         <span class="le-controls"><span class="le-hint">From</span>
-        ${timeButtonHtml(`le-price-from-${i}`, "Price starts at", clockLabel(p.from), `openPlayTimes(this,'price',${i})`)}</span>
+        ${timeFieldHtml(`le-price-from-${i}`, "Price starts at", "price", i)}</span>
         <span class="le-controls le-price-wrap"><input type="text" inputmode="numeric" class="le-price" placeholder="100,000" aria-label="Price per hour" oninput="setCourtPrice(${i},this)">
         <span class="le-hint">₫/h</span>
         <button type="button" class="le-remove" onclick="removeCourtPrice(${i})" aria-label="Remove price">✕</button></span>
@@ -248,7 +323,7 @@ function renderLeftEarly() {
             : ""
         }
         <span class="le-hint">at</span>
-        ${timeButtonHtml(`le-out-${e.key}`, `${name} left at`, clockLabel(play.start + e.out), `openPlayTimes(this,'out','${e.key}')`)}
+        ${timeFieldHtml(`le-out-${e.key}`, `${name} left at`, "out", e.key)}
         <button type="button" class="le-remove" onclick="removeLeftEarly('${e.key}')" aria-label="Remove ${name}">✕</button></span>
       </div>`;
     })
@@ -289,15 +364,22 @@ function renderLeftEarly() {
     <div class="le-section le-time">
       <span class="le-title">Time</span>
       <span class="le-controls">
-        ${timeButtonHtml("le-start", "Start time", clockLabel(play.start), "openPlayTimes(this,'start')")}
+        ${timeFieldHtml("le-start", "Start time", "start")}
         <span class="le-hint">to</span>
-        ${timeButtonHtml("le-end", "End time", endTimeLabel(play, play.minutes), "openPlayTimes(this,'end')")}
+        ${timeFieldHtml("le-end", "End time", "end")}
       </span>
     </div>
     ${section("Court price per hour", priceRows + priceButton)}
     ${section("Who left early", rows + picker)}
     <div class="le-section le-result"></div>
   </div>`);
+  wrap.querySelectorAll(".tm-input").forEach((el) => {
+    if (timeTyping && timeTyping.el === el && timeTyping.edited) return;
+    const { options, selected } = playTimeField(el);
+    const now = options.find((o) => o.value === selected);
+    const text = now ? now.label : clockLabel(selected);
+    if (el.value !== text) el.value = text;
+  });
   wrap.querySelectorAll(".le-price").forEach((el, i) => {
     const { price } = play.prices[i];
     const text = price > 0 ? price.toLocaleString("en-US") : "";

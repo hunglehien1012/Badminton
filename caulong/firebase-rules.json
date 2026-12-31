@@ -41,6 +41,10 @@
       ".read": "auth != null && auth.uid == 'aaMWO80NMGca1qWp73t0WDnOgMy1'",
       ".write": "auth != null && auth.uid == 'aaMWO80NMGca1qWp73t0WDnOgMy1'"
     },
+    "pushSubs": {
+      ".read": "auth != null && auth.uid == 'aaMWO80NMGca1qWp73t0WDnOgMy1'",
+      ".write": "auth != null && auth.uid == 'aaMWO80NMGca1qWp73t0WDnOgMy1'"
+    },
     "members": {
       ".read": "auth != null",
       ".write": "auth != null && auth.uid == 'aaMWO80NMGca1qWp73t0WDnOgMy1'",

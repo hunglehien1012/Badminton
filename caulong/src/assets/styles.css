@@ -503,6 +503,23 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 #settle-left{margin-top:10px;color:var(--muted);font-size:13px}
 #settle-confirm:disabled{opacity:.45;cursor:default}
 
+/* PAYMENT REMINDERS */
+#reminder-bar{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin-bottom:12px;padding:8px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;text-align:left;cursor:pointer}
+#reminder-bar[data-tone=late]{border-color:var(--amber);background:var(--amber-l);color:var(--fg-633806)}
+#reminder-text{flex:1;min-width:0}
+#reminder-bar svg{flex:none}
+.rm-push{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border:1px solid var(--border);border-radius:12px;background:var(--bg);font-size:14px}
+.rm-push>div{flex:1;min-width:0}
+#push-toggle[hidden]{display:none}
+.rm-hint{margin-top:2px;font-size:13px;color:var(--muted)}
+.rm-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--border);font-size:15px}
+.rm-row:last-child{border-bottom:none}
+.rm-who{flex:1;min-width:0;overflow-wrap:anywhere}
+.rm-who small{display:block;font-size:13px;color:var(--muted)}
+.rm-actions{flex:0 0 100%;display:flex;gap:8px}
+.rm-actions .btn{flex:1;justify-content:center;font-size:13px}
+#reminder-copy-all:disabled{opacity:.45}
+
 /* NEW SESSION FROM A MESSAGE */
 #ps-text{width:100%;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border:1px solid var(--border);border-radius:var(--rs);background:var(--bg);color:var(--text);resize:vertical}
 #ps-preview .field-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
@@ -631,7 +648,7 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .le-controls{display:flex;align-items:center;gap:8px;min-width:0}
 .le-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:8px 8px 8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
 .le-name{flex:1 1 60px;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.le-box .le-section select,.tm-btn{height:38px;border:1px solid var(--border-s);border-radius:8px;background-color:var(--surface);color:var(--text);font-family:inherit;font-size:14px;font-weight:500}
+.le-box .le-section select,.tm-field{height:38px;border:1px solid var(--border-s);border-radius:8px;background-color:var(--surface);color:var(--text);font-family:inherit;font-size:14px;font-weight:500}
 .le-box .le-section select{appearance:none;-webkit-appearance:none;width:auto;padding:0 34px 0 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378879E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 .le-box .le-section select.le-add{width:100%;height:42px}
 .le-price-wrap{flex:1 1 170px}
@@ -649,10 +666,13 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .le-courts button:hover:not(:disabled){background:var(--bg)}
 .le-courts button:disabled{opacity:.35;cursor:not-allowed}
 /* Time dropdown (components/timeMenu.js) */
-.tm-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 12px;white-space:nowrap;cursor:pointer}
-.tm-btn svg{flex:none;color:var(--muted)}
-.tm-btn:hover{background-color:var(--bg)}
-.tm-btn[aria-expanded=true],.tm-btn:focus-visible,.le-box .le-section select:focus-visible{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,158,117,.2)}
+.tm-field{display:inline-flex;align-items:stretch;flex:none;overflow:hidden}
+/* !important: the forms around it style their inputs by id */
+.tm-input{width:56px!important;height:auto!important;min-height:0!important;padding:0 0 0 12px!important;border:none!important;border-radius:0!important;background:none!important;color:inherit!important;font:inherit!important}
+#le-end{width:112px!important}
+.tm-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;padding:0;border:none;background:none;color:var(--muted);cursor:pointer}
+.tm-btn:hover,.tm-btn:focus-visible{outline:none;background:var(--bg)}
+.tm-field:focus-within,.tm-field:has([aria-expanded=true]),.le-box .le-section select:focus-visible{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,158,117,.2)}
 .tm-menu{position:fixed;z-index:510;overflow-y:auto;overscroll-behavior:contain;padding:4px 0;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-family:'Inter',-apple-system,sans-serif;box-shadow:0 12px 32px rgba(15,23,42,.25);scrollbar-width:thin}
 .tm-item{display:block;position:relative;width:100%;min-height:38px;padding:8px 14px 8px 36px;border:none;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;white-space:nowrap;cursor:pointer}
 .tm-item:hover,.tm-item:focus{outline:none;background:var(--bg)}
@@ -1132,7 +1152,10 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 
   /* Court price & leaving early */
   .le-section{padding:14px 12px}
-  .tm-btn,.le-box .le-section select,.le-box .le-row .le-price,.le-box .le-add-price{height:44px;font-size:15px}
+  .tm-btn{width:38px}
+  .tm-input{width:60px!important;font-size:16px!important}
+  #le-end{width:112px!important}
+  .tm-field,.le-box .le-section select,.le-box .le-row .le-price,.le-box .le-add-price{height:44px;font-size:15px}
   .le-remove,.le-courts button{width:44px;height:44px}
   .le-courts,.le-slot,.le-title{font-size:15px}
   .tm-item{min-height:44px;font-size:16px}

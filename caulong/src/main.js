@@ -46,7 +46,15 @@ initMembersSync();
     return;
   }
   if (!isAdmin) initVoterLatest();
-  else startSessionSync();
+  else {
+    if (params.has("reminders")) {
+      // Opened from the phone's payment reminder.
+      history.replaceState(null, "", location.pathname);
+      openReminders();
+    }
+    await startSessionSync();
+    refreshPushSub();
+  }
 })();
 
 // ——— COPY COST SUMMARY (Detail tab: Tổng / Mỗi người / Vote ko đi) ———

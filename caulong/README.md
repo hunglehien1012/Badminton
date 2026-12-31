@@ -27,13 +27,14 @@ caulong_stg/
 │   │   ├── helpers.js       # uid, fmt, esc, fmtDate, autoK…
 │   │   ├── name.js          # Chuẩn hóa tên, chặn tên cấm
 │   │   ├── playTime.js      # Giá sân theo giờ, chia tiền sân khi có người về sớm
+│   │   ├── overdue.js       # Ai chưa trả quá 3 ngày (dùng chung với scripts/reminder)
 │   │   ├── sessionParser.js # Đọc tin nhắn tính tiền → buổi chơi
 │   │   └── protection.js    # Bản quyền, chặn chuột phải/DevTools
 │   ├── components/          # UI nhỏ, tái sử dụng
 │   │   ├── modal.js
 │   │   ├── toast.js
 │   │   ├── leftEarly.js     # Mục "Court price & leaving early" (trang quản lý vote + form buổi chơi)
-│   │   ├── timeMenu.js      # Danh sách chọn giờ gọn, dùng trong leftEarly.js
+│   │   ├── timeMenu.js      # Ô giờ: gõ tự do hoặc chọn từ danh sách, dùng trong leftEarly.js
 │   │   └── confirmDialog.js
 │   ├── layout/
 │   │   ├── tabs.js          # Điều hướng tab (Sessions/Members/Export/Vote)
@@ -48,6 +49,8 @@ caulong_stg/
 │   │   │   ├── sessionSync.js      # Đồng bộ buổi chơi giữa các máy admin
 │   │   │   ├── sessionPaste.js     # Tạo buổi từ tin nhắn dán vào
 │   │   │   └── sessionText.js      # Xuất text dán Messenger/Zalo
+│   │   ├── Reminders/
+│   │   │   └── reminders.js        # Nhắc nợ + bật thông báo trên điện thoại
 │   │   ├── Members/
 │   │   │   └── members.js          # Thêm/sửa/xóa + sync roster lên Firebase
 │   │   ├── Export/
@@ -71,6 +74,8 @@ caulong_stg/
 │   │       └── hosting/
 │   │           └── selfServe.js    # Ai cũng tự tạo & quản lý vote riêng
 │   └── main.js              # KHỞI TẠO: migrate dữ liệu, render, routing URL
+├── sw.js                    # Service worker: hiện thông báo nhắc nợ
+├── scripts/reminder/        # Gửi thông báo mỗi ngày (GitHub Actions chạy)
 ├── index.html               # Nạp script theo thứ tự phụ thuộc
 ├── manifest.webmanifest    # Tên, biểu tượng khi cài app lên điện thoại
 ├── firebase-rules.json      # Security Rules mẫu
@@ -103,12 +108,28 @@ npx serve .
 - Avatar mặc định theo tên: thêm cặp `"Tên": "public/avatars/xxx.jpg"` vào `src/constants/avatars.js`.
 - Security Rules: dán nội dung `firebase-rules.json` vào Firebase Console. Nhánh `sessions` phải có trong Rules thì buổi chơi mới đồng bộ giữa các máy; chưa có thì app vẫn chạy và chỉ lưu trên máy.
 
+## Thông báo nhắc nợ trên điện thoại
+
+Mỗi ngày khoảng 9 giờ sáng, `.github/workflows/payment-reminder.yml` đọc các buổi chơi và gửi thông báo cho điện thoại của admin nếu có người chưa trả quá 3 ngày (đổi số ngày ở `src/utils/overdue.js`, đổi giờ ở dòng `cron`, tính theo giờ UTC).
+
+Cài đặt một lần:
+
+1. **Firebase Rules:** dán lại nội dung `firebase-rules.json` vào Firebase Console → Realtime Database → Rules → Publish (có thêm nhánh `pushSubs`).
+2. **Khóa Firebase:** Firebase Console → Project settings → Service accounts → Generate new private key. File JSON này có toàn quyền với dự án: không gửi cho ai, không commit, xóa sau khi làm xong bước 3.
+3. **GitHub:** repository → Settings → Secrets and variables → Actions → New repository secret, tạo hai secret:
+   - `FIREBASE_SERVICE_ACCOUNT`: toàn bộ nội dung file JSON ở bước 2.
+   - `VAPID_PRIVATE_KEY`: khóa bí mật đi cặp với `VAPID_PUBLIC_KEY` trong `src/constants/config.js`.
+4. **Điện thoại:** mở app, đăng nhập admin → bấm dòng 🔔 ở tab Sessions → **Turn on** → cho phép thông báo.
+5. **Thử:** GitHub → Actions → Payment reminder → Run workflow. Chỉ có thông báo khi đang có người quá hạn.
+
+GitHub tự tắt lịch chạy nếu repository công khai không có hoạt động nào trong 60 ngày; khi đó vào tab Actions bấm Enable lại.
+
 ## Cập nhật website
 
-GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 7 lên 8 (chạy trong thư mục `caulong`):
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 8 lên 9 (chạy trong thư mục `caulong`):
 
 ```bash
-perl -pi -e 's/\?v=7"/?v=8"/g' index.html
+perl -pi -e 's/\?v=8"/?v=9"/g' index.html
 ```
 
 ## Lộ trình nâng cấp (gợi ý)
