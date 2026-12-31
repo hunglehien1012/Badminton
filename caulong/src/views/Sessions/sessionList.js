@@ -25,6 +25,7 @@ function renderSessions() {
   document.getElementById("s-total-sessions").textContent = sessions.length;
   document.getElementById("s-collected").textContent = fmtK(collected);
   document.getElementById("s-pending").textContent = fmtK(pending);
+  renderReminderBar();
 
   const list = document.getElementById("session-list");
   const doneBtn = document.getElementById("toggle-done-months");

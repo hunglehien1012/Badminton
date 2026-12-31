@@ -1,0 +1,8 @@
+{
+  "name": "payment-reminder",
+  "private": true,
+  "description": "Daily payment reminder, run by GitHub Actions",
+  "dependencies": {
+    "web-push": "3.6.7"
+  }
+}

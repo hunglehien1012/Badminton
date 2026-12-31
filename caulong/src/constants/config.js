@@ -30,3 +30,10 @@ const MEMBERS_ROOT = IS_LOCAL_ENV ? "test_members" : "members";
 // là "mã quản trị" mà bạn sẽ gõ khi bấm nút Admin. Đổi cả hai theo ý bạn,
 // miễn khớp với tài khoản đã tạo trên Firebase.
 const ADMIN_EMAIL = "admin@badminton.local";
+
+// Thông báo nhắc nợ trên điện thoại: khóa CÔNG KHAI (VAPID). Khóa bí mật đi kèm
+// nằm trong GitHub Secrets (VAPID_PRIVATE_KEY), không được đưa vào đây.
+const VAPID_PUBLIC_KEY =
+  "BO7dTXmTfvNag68DmyGI1RQG3BTZBT5ptrE-qhS8wFWtIHJvV_xqyC-3dSPZTV-SJhB6NO-hI8IvhaXZBOX1kzI";
+// Điện thoại nào của admin đã bật thông báo. Khi chạy local thì không dùng.
+const PUSH_ROOT = IS_LOCAL_ENV ? null : "pushSubs";
