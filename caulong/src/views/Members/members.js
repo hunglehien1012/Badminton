@@ -280,6 +280,7 @@ function renderSettle() {
           (s) => `<div class="settle-row">
         <span>${fmtDate(s.date)}<small>${esc(s.note || "")}</small></span>
         <b>${fmt(calcMemberAmount(s, settleMemberId))}</b>
+        <button type="button" class="btn-pay-toggle" onclick="if(event.detail<2)settleOne('${s.id}')" aria-label="Mark paid ${fmtDate(s.date)}">✓ Paid</button>
       </div>`,
         )
         .join("")
@@ -288,22 +289,39 @@ function renderSettle() {
     left > 0 ? "Still owed after this: " + fmt(left) : "";
   const btn = document.getElementById("settle-confirm");
   btn.disabled = !picked.length;
-  btn.textContent = picked.length ? "✓ Mark paid " + fmt(total) : "✓ Mark paid";
+  btn.textContent = picked.length > 1
+    ? `✓ Mark all ${picked.length} paid ${fmt(total)}`
+    : picked.length
+      ? "✓ Mark paid " + fmt(total)
+      : "✓ Mark paid";
 }
 function confirmSettle() {
   const picked = settleSelection();
   if (!picked.length) return;
+  markSettled(picked);
+  closeModal("modal-settle");
+}
+// One session only. The window stays open until nothing is owed any more.
+// The button ignores the 2nd click of a double click: the list has moved up by
+// then, so it would hit the next session.
+function settleOne(sid) {
+  const picked = settleSelection().filter((s) => s.id === sid);
+  if (!picked.length) return;
+  markSettled(picked);
+  if (unpaidSessions(settleMemberId).length) renderSettle();
+  else closeModal("modal-settle");
+}
+function markSettled(picked) {
   picked.forEach((s) => {
     s.members.find((x) => x.id === settleMemberId).paid = true;
   });
   saveSessions();
   picked.forEach(syncSessionCostToPoll); // the vote's Payment page
-  closeModal("modal-settle");
   renderMembers();
   renderSessions();
   const m = members.find((x) => x.id === settleMemberId);
   showToast(
-    `✓ ${m ? m.name : "Member"} marked paid in ${picked.length} session${picked.length > 1 ? "s" : ""}`,
+    `✓ ${m ? m.name : "Member"} marked paid ${picked.length > 1 ? `in ${picked.length} sessions` : `for ${fmtDate(picked[0].date)}`}`,
   );
 }
 

@@ -497,6 +497,8 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 #settle-list{max-height:40vh;overflow-y:auto}
 .settle-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:14px}
 .settle-row small{display:block;color:var(--muted);font-size:12px}
+#settle-list .settle-row>span{flex:1;min-width:0}
+#settle-list .btn-pay-toggle{flex-shrink:0;font-size:12px;padding:6px 12px}
 .settle-none{padding:14px 0;color:var(--muted);font-size:13px}
 #settle-left{margin-top:10px;color:var(--muted);font-size:13px}
 #settle-confirm:disabled{opacity:.45;cursor:default}
