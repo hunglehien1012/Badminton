@@ -13,6 +13,7 @@ let hideDoneMonths = !!ls("hl_hide_done_months"); // Sessions tab: hide past mon
 let editingSessionId = null;
 let tempCosts = []; // cost lines in modal
 let tempMembers = []; // members in modal [{id,name,included,guestCount}]
+let memberGroupsOpen = { fixed: false, casual: false }; // Participants groups in modal
 let tempAmounts = null; // session.amounts of the session in the modal
 let tempSessionPollLink = null; // pollId to attach to the NEXT newly-created session (set by createSessionFromPoll)
 

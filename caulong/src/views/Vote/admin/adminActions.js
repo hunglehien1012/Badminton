@@ -331,6 +331,7 @@ async function createSessionFromPoll(pid) {
       .map((m) => m.id),
   }));
   renderCostLines();
+  collapseMemberGroups();
   renderModalMembers();
   // Early leavers too: the vote keys them by name, a session by member id.
   startSessionLeftEarly(
