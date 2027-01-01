@@ -11,6 +11,7 @@ function loadApp() {
   const app = vm.createContext({ location: { hostname: "", protocol: "https:" } });
   [
     "constants/config.js",
+    "utils/name.js",
     "utils/playTime.js",
     "utils/overdue.js",
     "views/Sessions/costCalc.js",
@@ -77,7 +78,8 @@ async function main(webpush) {
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
   const sessions = Object.values((await db("sessions")) || {}).map((s) => JSON.parse(s));
-  const late = app("overdueMembers")(sessions, today);
+  const roster = Object.values((await db(app("MEMBERS_ROOT"))) || {});
+  const late = app("overdueMembers")(sessions, today, roster);
   console.log(`${sessions.length} sessions, ${late.length} people late`);
   if (!late.length) return;
 
