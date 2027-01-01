@@ -519,6 +519,20 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .rm-actions{flex:0 0 100%;display:flex;gap:8px}
 .rm-actions .btn{flex:1;justify-content:center;font-size:13px}
 #reminder-copy-all:disabled{opacity:.45}
+.rm-who-box{margin-bottom:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.rm-who-btn,.rm-switch{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 14px;border:none;background:none;color:var(--text);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.rm-who-btn{background:var(--bg);font-size:14px}
+.rm-who-btn b,.rm-switch span{flex:1;min-width:0;overflow-wrap:anywhere}
+.rm-who-count{font-size:13px;color:var(--muted)}
+.rm-who-btn svg{flex-shrink:0;transition:transform .15s}
+.rm-who-btn[aria-expanded=true] svg{transform:rotate(180deg)}
+.rm-switch{border-top:1px solid var(--border)}
+.rm-switch[aria-checked=false] span{color:var(--muted)}
+.rm-switch i{flex-shrink:0;position:relative;width:44px;height:26px;border-radius:13px;background:var(--muted);transition:background .15s}
+.rm-switch i::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.rm-switch[aria-checked=true] i{background:var(--green)}
+.rm-switch[aria-checked=true] i::after{transform:translateX(18px)}
+.rm-who-btn:focus-visible,.rm-switch:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 
 /* NEW SESSION FROM A MESSAGE */
 #ps-text{width:100%;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border:1px solid var(--border);border-radius:var(--rs);background:var(--bg);color:var(--text);resize:vertical}

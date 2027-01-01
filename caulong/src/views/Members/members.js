@@ -52,6 +52,7 @@ function firstMembersBase(list, remote) {
   return base;
 }
 function refreshMembersTab() {
+  refreshReminders(); // reminders turned on/off on another device
   const tab = document.getElementById("tab-members");
   if (tab.classList.contains("active")) renderMembers();
 }

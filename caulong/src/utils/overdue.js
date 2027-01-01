@@ -1,21 +1,29 @@
 // ─── WHO IS LATE PAYING ───────────────────────────────────────────
 // Shared by the app and by the daily phone reminder (scripts/reminder/send.js,
 // which runs outside the browser), so this file must not touch the page.
-const OVERDUE_DAYS = 3; // late once MORE than this many days have passed
+// Late once MORE than this many days have passed since the session.
+const OVERDUE_DAYS = 3;
+// Members who pay once a month get longer.
+const MONTHLY_OVERDUE_DAYS = 30;
+const MONTHLY_PAYERS = ["Thạnh", "Hào", "Chí Huy"].map(nameKey);
+function overdueLimit(name) {
+  return MONTHLY_PAYERS.includes(nameKey(name)) ? MONTHLY_OVERDUE_DAYS : OVERDUE_DAYS;
+}
 function daysBetween(fromIso, toIso) {
   return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86400000);
 }
 // → [{ id, name, amount, days, sessions: [{ id, date, amount }] }], latest payer
 // first; sessions oldest first; days: age of the oldest one.
-function overdueMembers(sessions, todayIso) {
+// Members with `remindOff` in the roster are left out.
+function overdueMembers(sessions, todayIso, roster) {
+  const off = new Set(roster.filter((m) => m.remindOff).map((m) => m.id));
   const late = {};
   [...sessions]
     .sort((a, b) => a.date.localeCompare(b.date))
     .forEach((s) => {
       const days = daysBetween(s.date, todayIso);
-      if (!(days > OVERDUE_DAYS)) return;
       s.members.forEach((m) => {
-        if (m.paid) return;
+        if (m.paid || off.has(m.id) || !(days > overdueLimit(m.name))) return;
         const amount = calcMemberAmount(s, m.id);
         if (!(amount > 0)) return;
         const person = (late[m.id] ||= { id: m.id, amount: 0, days, sessions: [] });
@@ -33,7 +41,7 @@ function overdueSummary(list) {
   const shown = list.slice(0, 6).map((p) => `${p.name} ${k(p.amount)}`);
   const more = list.length - shown.length;
   return {
-    title: `${list.length} người chưa trả quá ${OVERDUE_DAYS} ngày · ${k(total)}`,
+    title: `${list.length} người quá hạn trả tiền · ${k(total)}`,
     body: shown.join(", ") + (more > 0 ? ` và ${more} người khác` : ""),
   };
 }

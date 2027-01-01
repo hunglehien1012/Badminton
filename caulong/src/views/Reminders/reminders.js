@@ -1,14 +1,22 @@
 // ─── PAYMENT REMINDERS ────────────────────────────────────────────
-// Who hasn't paid for more than OVERDUE_DAYS days: a line on the Sessions tab,
+// Who is late paying (see utils/overdue.js): a line on the Sessions tab,
 // a window with ready-made messages, and a daily notification on the admin's
 // phone (sent by scripts/reminder/send.js, shown by sw.js).
-function overdueNow() {
+function overdueNow(roster = members) {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
   return overdueMembers(
     sessions,
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    roster,
   );
+}
+// Text for when there is nobody to remind.
+function nobodyLateText() {
+  const hidden = overdueNow([]).length;
+  return hidden
+    ? `Nobody to remind · ${hidden} late but turned off`
+    : "Nobody is late paying";
 }
 function renderReminderBar() {
   const list = overdueNow();
@@ -16,13 +24,15 @@ function renderReminderBar() {
   bar.dataset.tone = list.length ? "late" : "ok";
   const total = list.reduce((sum, p) => sum + p.amount, 0);
   document.getElementById("reminder-text").textContent = list.length
-    ? `${list.length} ${list.length > 1 ? "people" : "person"} unpaid for over ${OVERDUE_DAYS} days · ${fmt(total)}`
-    : `Nobody is over ${OVERDUE_DAYS} days late`;
+    ? `${list.length} ${list.length > 1 ? "people" : "person"} late paying · ${fmt(total)}`
+    : nobodyLateText();
   if (document.getElementById("modal-reminders").classList.contains("open"))
     renderReminders();
 }
 function openReminders() {
   renderReminders();
+  toggleRemindWho(false);
+  renderRemindWho();
   openModal("modal-reminders");
   renderPushState();
 }
@@ -42,7 +52,47 @@ function renderReminders() {
       </div>`,
         )
         .join("")
-    : `<div class="settle-none">🎉 Nobody has been unpaid for more than ${OVERDUE_DAYS} days.</div>`;
+    : `<div class="settle-none">${nobodyLateText()}. Late means over ${OVERDUE_DAYS} days, or ${MONTHLY_OVERDUE_DAYS} for monthly payers.</div>`;
+}
+
+// ─── Who to remind about ──────────────────────────────────────────
+// `remindOff: true` on a member is shared with every admin device and read by
+// scripts/reminder/send.js. What they owe does not change.
+function toggleRemindWho(open) {
+  const btn = document.getElementById("rm-who-btn");
+  open ??= btn.getAttribute("aria-expanded") !== "true";
+  btn.setAttribute("aria-expanded", open);
+  document.getElementById("rm-who-list").hidden = !open;
+}
+function renderRemindWho() {
+  const list = members
+    .filter((m) => !m.pending)
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const off = list.filter((m) => m.remindOff).length;
+  document.getElementById("rm-who-count").textContent = off ? `${off} off` : "Everyone";
+  document.getElementById("rm-who-list").innerHTML = list
+    .map(
+      (m) => `<button type="button" class="rm-switch" role="switch" id="rm-switch-${m.id}" aria-checked="${!m.remindOff}" onclick="toggleRemind('${m.id}')">
+        <span>${esc(m.name)}</span><i></i>
+      </button>`,
+    )
+    .join("");
+}
+function toggleRemind(mid) {
+  const m = members.find((x) => x.id === mid);
+  if (!m) return;
+  if (m.remindOff) delete m.remindOff;
+  else m.remindOff = true;
+  saveMembers();
+  refreshReminders();
+  showToast(`Reminders ${m.remindOff ? "off" : "on"} for ${m.name}`);
+}
+function refreshReminders() {
+  renderReminderBar();
+  if (!document.getElementById("modal-reminders").classList.contains("open")) return;
+  const focused = document.activeElement?.id;
+  renderRemindWho();
+  if (focused?.startsWith("rm-switch-")) document.getElementById(focused)?.focus();
 }
 // Messages for the members, so in Vietnamese.
 function copyReminder(mid) {
@@ -56,7 +106,7 @@ function copyReminder(mid) {
 function copyAllReminders() {
   const lines = overdueNow().map((p) => `- ${p.name}: ${fmt(p.amount)}`);
   copyReminderText(
-    `🏸 Tiền cầu lông chưa trả (quá ${OVERDUE_DAYS} ngày):\n${lines.join("\n")}\nMọi người chuyển giúp mình nhé, cảm ơn cả nhà!`,
+    `🏸 Tiền cầu lông chưa trả (đã quá hạn):\n${lines.join("\n")}\nMọi người chuyển giúp mình nhé, cảm ơn cả nhà!`,
   );
 }
 function copyReminderText(text) {
@@ -129,7 +179,7 @@ async function turnOnPush() {
     }));
   await savePushSub(sub);
   await reg.showNotification("Đã bật nhắc thu tiền 🏸", {
-    body: `Mỗi ngày bạn sẽ nhận một thông báo nếu có người chưa trả quá ${OVERDUE_DAYS} ngày.`,
+    body: `Mỗi ngày bạn sẽ nhận một thông báo nếu có người quá hạn trả tiền.`,
     icon: "public/icons/icon-192.png",
     badge: "public/icons/badge-96.png",
     tag: "payment-reminder",
