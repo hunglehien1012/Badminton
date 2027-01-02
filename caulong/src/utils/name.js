@@ -12,6 +12,13 @@ function nameKey(s) {
   );
 }
 
+// Tên gọi khác → tên trong danh sách thành viên. Dùng khi nhập từ ảnh Messenger
+// và từ tin nhắn, trên mọi máy: "Thang Kiến Tường" hay "Tường" đều là Mike.
+const NICKNAMES = {
+  Tường: "Mike",
+  "Dung Thanh Thai": "Thạnh",
+};
+
 // Danh sách tên/chuỗi bị chặn khi vote — chuẩn hóa (bỏ dấu, chữ thường, bỏ
 // khoảng trắng) trước khi so khớp, để bắt được cả biến thể cách chữ ra
 // ("n u r u") lẫn có dấu ("Nauy"). Bất kỳ tên nào chứa số 7 (ở bất kỳ vị trí

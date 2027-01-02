@@ -126,10 +126,10 @@ GitHub tự tắt lịch chạy nếu repository công khai không có hoạt đ
 
 ## Cập nhật website
 
-GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 9 lên 10 (chạy trong thư mục `caulong`):
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 10 lên 11 (chạy trong thư mục `caulong`):
 
 ```bash
-perl -pi -e 's/\?v=9"/?v=10"/g' index.html
+perl -pi -e 's/\?v=10"/?v=11"/g' index.html
 ```
 
 ## Lộ trình nâng cấp (gợi ý)
