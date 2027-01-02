@@ -64,9 +64,9 @@ function renderPastedSession() {
         `<option value="${esc(id)}" ${ids[i] === id ? "selected" : ""}>${esc(label)}</option>`;
       return `<div class="settle-row ps-person">
         <span>${esc(p.raw)}${extra.length ? `<small>${esc(extra.join(" · "))}</small>` : ""}</span>
-        <select class="${ids[i] && !isDuplicate(i) ? "" : "ps-missing"}" aria-label="Member for ${esc(p.raw)}" onchange="pickPastedMember(${i},this.value)">
+        ${pickHtml(`<select aria-label="Member for ${esc(p.raw)}" onchange="pickPastedMember(${i},this.value)">
           ${option("", "Choose member…")}${option("new", `+ New: ${p.raw}`)}${options.map((m) => option(m.id, m.name)).join("")}
-        </select>
+        </select>`, ids[i] && !isDuplicate(i) ? "" : "needed")}
         <b>${p.amount === null ? "auto" : fmt(p.amount)}</b>
       </div>`;
     })

@@ -535,7 +535,7 @@ function renderMiRows() {
           <div class="mi-raw">${esc(title)}</div>
           <span class="mi-badge ${off ? "amber" : "green"}">${g.expected === null ? `${n} matched` : `${n} / ${g.expected} matched`}</span>
         </div>
-        <select class="${g.optionId ? "" : "needed"}" onchange="setMiOption(${gi}, this.value)" aria-label="Vote option for ${esc(title)}">
+        ${pickHtml(`<select data-title="Choose option" onchange="setMiOption(${gi}, this.value)" aria-label="Vote option for ${esc(title)}">
           <option value="">Choose option…</option>
           ${pollOptions(p)
             .map(
@@ -543,7 +543,7 @@ function renderMiRows() {
                 `<option value="${esc(o.id)}" ${o.id === g.optionId ? "selected" : ""}>${esc(o.label)}</option>`,
             )
             .join("")}
-        </select>
+        </select>`, g.optionId ? "" : "needed")}
       </div>
       ${g.rows
         .map((r, i) => {

@@ -8,7 +8,7 @@ let sessions = ls("hl_sessions") || []; // [{id,date,note,address,costs:[{id,nam
 // guestCount: number of extra people this member is bringing/paying for,
 // folded into their own row instead of being split into separate members
 // (see memberWeight/calcMemberAmount and guestStepperHtml/guestSuffix).
-let monthCollapseState = ls("hl_month_collapse") || {}; // { 'YYYY-MM': true/false } — remembers user's expand/collapse choice
+let monthCollapseState = ls("hl_month_collapse") || {}; // { 'YYYY-MM' or 'YYYY': true/false } — remembers user's expand/collapse choice
 let hideDoneMonths = !!ls("hl_hide_done_months"); // Sessions tab: hide past months where everyone has paid
 let editingSessionId = null;
 let tempCosts = []; // cost lines in modal

@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="public/icons/icon-192.png">
 <meta name="theme-color" content="#16294A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -24,7 +24,7 @@
   // Apply the saved theme before the page is painted (see src/layout/theme.js)
   try { if (JSON.parse(localStorage.getItem("hl_theme")) === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
 </script>
-<link rel="stylesheet" href="src/assets/styles.css?v=10">
+<link rel="stylesheet" href="src/assets/styles.css?v=11">
 </head>
 <body>
 
@@ -103,10 +103,13 @@
   <section class="lg-strip">
     <div class="lg-add">
       <input type="text" id="new-member-name" placeholder="Add member name…" aria-label="New member name" maxlength="30" autocomplete="off">
-      <select id="new-member-type" aria-label="Member type">
-        <option value="fixed">Fixed</option>
-        <option value="casual">Casual</option>
-      </select>
+      <span class="pick">
+        <button type="button" class="pick-btn" aria-haspopup="dialog" aria-label="Member type: Fixed" onclick="openPick(this)"><span class="pick-text">Fixed</span><svg class="pick-chev" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"></path></svg></button>
+        <select id="new-member-type" aria-label="Member type">
+          <option value="fixed">Fixed</option>
+          <option value="casual">Casual</option>
+        </select>
+      </span>
       <button type="button" class="lg-add-btn" onclick="addMember()">+ Add</button>
     </div>
     <div class="lg-filter">
@@ -537,71 +540,72 @@
      ══════════════════════════════════════════════════════════════════ -->
 
 <!-- 1. Constants: cấu hình cố định -->
-<script src="src/constants/config.js?v=10"></script>
+<script src="src/constants/config.js?v=11"></script>
 
 
 <!-- 2. Services: storage, firebase, device, backup -->
-<script src="src/services/storage.js?v=10"></script>
-<script src="src/services/firebase.js?v=10"></script>
-<script src="src/services/listSync.js?v=10"></script>
-<script src="src/services/device.js?v=10"></script>
+<script src="src/services/storage.js?v=11"></script>
+<script src="src/services/firebase.js?v=11"></script>
+<script src="src/services/listSync.js?v=11"></script>
+<script src="src/services/device.js?v=11"></script>
 
 <!-- 3. Utils: hàm bổ trợ thuần túy -->
-<script src="src/utils/name.js?v=10"></script>
-<script src="src/utils/helpers.js?v=10"></script>
-<script src="src/utils/playTime.js?v=10"></script>
-<script src="src/utils/overdue.js?v=10"></script>
-<script src="src/utils/sessionParser.js?v=10"></script>
-<script src="src/constants/avatars.js?v=10"></script>
+<script src="src/utils/name.js?v=11"></script>
+<script src="src/utils/helpers.js?v=11"></script>
+<script src="src/utils/playTime.js?v=11"></script>
+<script src="src/utils/overdue.js?v=11"></script>
+<script src="src/utils/sessionParser.js?v=11"></script>
+<script src="src/constants/avatars.js?v=11"></script>
 
 <!-- 4. Context: trạng thái toàn cục -->
-<script src="src/context/state.js?v=10"></script>
+<script src="src/context/state.js?v=11"></script>
 
 <!-- 5. Components: UI tái sử dụng (modal, toast, confirm) -->
-<script src="src/components/modal.js?v=10"></script>
-<script src="src/components/toast.js?v=10"></script>
-<script src="src/components/confirmDialog.js?v=10"></script>
-<script src="src/components/timeMenu.js?v=10"></script>
-<script src="src/components/leftEarly.js?v=10"></script>
+<script src="src/components/modal.js?v=11"></script>
+<script src="src/components/toast.js?v=11"></script>
+<script src="src/components/confirmDialog.js?v=11"></script>
+<script src="src/components/timeMenu.js?v=11"></script>
+<script src="src/components/pickMenu.js?v=11"></script>
+<script src="src/components/leftEarly.js?v=11"></script>
 
 <!-- 6. Layout: điều hướng tab -->
-<script src="src/layout/tabs.js?v=10"></script>
-<script src="src/layout/theme.js?v=10"></script>
+<script src="src/layout/tabs.js?v=11"></script>
+<script src="src/layout/theme.js?v=11"></script>
 
 <!-- 7. Views/Features -->
 <!-- Members -->
-<script src="src/views/Members/members.js?v=10"></script>
+<script src="src/views/Members/members.js?v=11"></script>
 <!-- Sessions -->
-<script src="src/views/Sessions/costCalc.js?v=10"></script>
-<script src="src/views/Sessions/sessionPollSync.js?v=10"></script>
-<script src="src/views/Sessions/sessionSync.js?v=10"></script>
-<script src="src/views/Sessions/sessionText.js?v=10"></script>
-<script src="src/views/Sessions/sessionList.js?v=10"></script>
-<script src="src/views/Sessions/sessionModal.js?v=10"></script>
-<script src="src/views/Sessions/sessionDetail.js?v=10"></script>
-<script src="src/views/Sessions/sessionPaste.js?v=10"></script>
-<script src="src/views/Reminders/reminders.js?v=10"></script>
+<script src="src/views/Sessions/costCalc.js?v=11"></script>
+<script src="src/views/Sessions/sessionPollSync.js?v=11"></script>
+<script src="src/views/Sessions/sessionSync.js?v=11"></script>
+<script src="src/views/Sessions/sessionText.js?v=11"></script>
+<script src="src/views/Sessions/sessionList.js?v=11"></script>
+<script src="src/views/Sessions/sessionModal.js?v=11"></script>
+<script src="src/views/Sessions/sessionDetail.js?v=11"></script>
+<script src="src/views/Sessions/sessionPaste.js?v=11"></script>
+<script src="src/views/Reminders/reminders.js?v=11"></script>
 <!-- Vote -->
-<script src="src/views/Vote/i18n.js?v=10"></script>
-<script src="src/views/Vote/admin/voteAdminTab.js?v=10"></script>
-<script src="src/views/Vote/admin/pollEditor.js?v=10"></script>
-<script src="src/views/Vote/admin/adminActions.js?v=10"></script>
-<script src="src/views/Vote/admin/messengerImport.js?v=10"></script>
-<script src="src/views/Vote/voter/voterPage.js?v=10"></script>
-<script src="src/views/Vote/hosting/selfServe.js?v=10"></script>
-<script src="src/views/Vote/activityLog.js?v=10"></script>
-<script src="src/views/Vote/admin/adminRateLimit.js?v=10"></script>
-<script src="src/views/Vote/voter/detailTab.js?v=10"></script>
-<script src="src/views/Vote/voter/participantsTab.js?v=10"></script>
-<script src="src/views/Vote/voter/paymentTab.js?v=10"></script>
-<script src="src/views/Vote/voter/voterIdentity.js?v=10"></script>
-<script src="src/views/Vote/voter/voterAvatar.js?v=10"></script>
+<script src="src/views/Vote/i18n.js?v=11"></script>
+<script src="src/views/Vote/admin/voteAdminTab.js?v=11"></script>
+<script src="src/views/Vote/admin/pollEditor.js?v=11"></script>
+<script src="src/views/Vote/admin/adminActions.js?v=11"></script>
+<script src="src/views/Vote/admin/messengerImport.js?v=11"></script>
+<script src="src/views/Vote/voter/voterPage.js?v=11"></script>
+<script src="src/views/Vote/hosting/selfServe.js?v=11"></script>
+<script src="src/views/Vote/activityLog.js?v=11"></script>
+<script src="src/views/Vote/admin/adminRateLimit.js?v=11"></script>
+<script src="src/views/Vote/voter/detailTab.js?v=11"></script>
+<script src="src/views/Vote/voter/participantsTab.js?v=11"></script>
+<script src="src/views/Vote/voter/paymentTab.js?v=11"></script>
+<script src="src/views/Vote/voter/voterIdentity.js?v=11"></script>
+<script src="src/views/Vote/voter/voterAvatar.js?v=11"></script>
 <!-- Export -->
-<script src="src/services/backup.js?v=10"></script>
-<script src="src/views/Export/exportPage.js?v=10"></script>
-<script src="src/views/Export/exportImage.js?v=10"></script>
+<script src="src/services/backup.js?v=11"></script>
+<script src="src/views/Export/exportPage.js?v=11"></script>
+<script src="src/views/Export/exportImage.js?v=11"></script>
 
 <!-- 8. Bảo vệ + Khởi tạo (LUÔN cuối cùng) -->
-<script src="src/utils/protection.js?v=10"></script>
-<script src="src/main.js?v=10"></script>
+<script src="src/utils/protection.js?v=11"></script>
+<script src="src/main.js?v=11"></script>
 </body></html>

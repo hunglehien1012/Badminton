@@ -277,10 +277,10 @@ function renderLeftEarly() {
       p.weight > (p.noShow || 0) && !play.early.some((e) => e.key === p.key),
   );
   const picker = addable.length
-    ? `<select class="le-add" aria-label="Add someone who left early" onchange="if(this.value)addLeftEarly(this.value)">
+    ? pickHtml(`<select data-title="Who left early?" aria-label="Add someone who left early" onchange="if(this.value)addLeftEarly(this.value)">
         <option value="">+ Who left early?</option>
         ${addable.map((p) => option(p.key, esc(p.name))).join("")}
-      </select>`
+      </select>`, "le-add")
     : people.length
       ? ""
       : `<div class="le-hint">Nobody to pick yet.</div>`;
@@ -316,10 +316,10 @@ function renderLeftEarly() {
         <span class="le-name">${name}</span>
         <span class="le-controls">${
           max > 1
-            ? `<select aria-label="How many people left" onchange="setLeftEarlyCount('${e.key}',this.value)">${Array.from(
+            ? pickHtml(`<select data-title="How many left?" aria-label="How many people left" onchange="setLeftEarlyCount('${e.key}',this.value)">${Array.from(
                 { length: max },
                 (_, i) => option(i + 1, `${i + 1} of ${max}`, count === i + 1),
-              ).join("")}</select>`
+              ).join("")}</select>`)
             : ""
         }
         <span class="le-hint">at</span>
