@@ -1,4 +1,4 @@
-// Sends the daily "who hasn't paid" notification to the admin's devices.
+// Sends the "who hasn't paid" notification to the admin's devices.
 // Run by .github/workflows/payment-reminder.yml. Logs are visible to anyone who
 // can see the repository: never print names, amounts or device addresses.
 const crypto = require("crypto");
@@ -50,7 +50,18 @@ function needSecret(name) {
   return value;
 }
 
+// Hours in Vietnam when a scheduled run may send: [from, to).
+const SLOTS = { morning: [8, 12], evening: [19, 22] };
+function currentSlot(now) {
+  const hour = new Date(now.getTime() + 7 * 3600000).getUTCHours();
+  return Object.keys(SLOTS).find((k) => hour >= SLOTS[k][0] && hour < SLOTS[k][1]);
+}
+
 async function main(webpush) {
+  // The "Run workflow" button always sends, and doesn't use up a slot.
+  const scheduled = process.env.GITHUB_EVENT_NAME === "schedule";
+  const slot = currentSlot(new Date());
+  if (scheduled && !slot) return console.log("Skipped: not a sending hour");
   const app = loadApp();
   let account;
   try {
@@ -67,16 +78,24 @@ async function main(webpush) {
     needSecret("VAPID_PRIVATE_KEY"),
   );
   const token = await accessToken(account);
-  const db = async (node, method = "GET") => {
+  const db = async (node, method = "GET", value) => {
     const res = await fetch(`${app("FIREBASE_CONFIG").databaseURL}/${node}.json`, {
       method,
       headers: { Authorization: `Bearer ${token}` },
+      body: value === undefined ? undefined : JSON.stringify(value),
     });
     if (!res.ok) throw new Error(`Database ${method} failed (${res.status})`);
     return res.json();
   };
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  if (scheduled) {
+    const turn = `${today} ${slot}`;
+    if ((await db("reminderLastRun")) === turn)
+      return console.log("Skipped: this morning's or evening's run is done");
+    // Before sending: a failure must not repeat in every later run.
+    await db("reminderLastRun", "PUT", turn);
+  }
   const sessions = Object.values((await db("sessions")) || {}).map((s) => JSON.parse(s));
   const roster = Object.values((await db(app("MEMBERS_ROOT"))) || {});
   const late = app("overdueMembers")(sessions, today, roster);

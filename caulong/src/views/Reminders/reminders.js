@@ -1,6 +1,6 @@
 // ─── PAYMENT REMINDERS ────────────────────────────────────────────
 // Who is late paying (see utils/overdue.js): a line on the Sessions tab,
-// a window with ready-made messages, and a daily notification on the admin's
+// a window with ready-made messages, and notifications on the admin's
 // phone (sent by scripts/reminder/send.js, shown by sw.js).
 function overdueNow(roster = members) {
   const d = new Date();
@@ -147,8 +147,8 @@ async function renderPushState() {
     return show("Blocked: allow notifications for this site in your browser's settings.");
   const on = !!(await currentPushSub()) && !!ls("hl_push_endpoint");
   btn.dataset.on = on ? "1" : "";
-  if (on) show("On for this device: once a day while somebody is late.", "Turn off");
-  else show("Once a day on your lock screen, even when the app is closed.", "Turn on");
+  if (on) show("On for this device: morning and evening while somebody is late.", "Turn off");
+  else show("Morning and evening on your lock screen, even when the app is closed.", "Turn on");
 }
 async function togglePush() {
   const btn = document.getElementById("push-toggle");
@@ -179,7 +179,7 @@ async function turnOnPush() {
     }));
   await savePushSub(sub);
   await reg.showNotification("Đã bật nhắc thu tiền 🏸", {
-    body: `Mỗi ngày bạn sẽ nhận một thông báo nếu có người quá hạn trả tiền.`,
+    body: `Mỗi sáng và tối bạn sẽ nhận một thông báo nếu có người quá hạn trả tiền.`,
     icon: "public/icons/icon-192.png",
     badge: "public/icons/badge-96.png",
     tag: "payment-reminder",

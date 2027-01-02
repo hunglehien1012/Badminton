@@ -110,7 +110,7 @@ npx serve .
 
 ## Thông báo nhắc nợ trên điện thoại
 
-Mỗi ngày khoảng 9 giờ sáng, `.github/workflows/payment-reminder.yml` đọc các buổi chơi và gửi thông báo cho điện thoại của admin nếu có người chưa trả quá 3 ngày, hoặc quá 30 ngày với người đóng tiền theo tháng (đổi số ngày và danh sách tên ở `src/utils/overdue.js`, đổi giờ ở dòng `cron`, tính theo giờ UTC). Bật/tắt nhắc cho từng người trong app: 🔔 → **Remind me about**.
+Tối đa hai lần mỗi ngày, sáng (8–12 giờ) và tối (19–22 giờ), `.github/workflows/payment-reminder.yml` đọc các buổi chơi và gửi thông báo cho điện thoại của admin nếu có người chưa trả quá 3 ngày, hoặc quá 30 ngày với người đóng tiền theo tháng (đổi số ngày và danh sách tên ở `src/utils/overdue.js`, đổi khung giờ ở `SLOTS` trong `scripts/reminder/send.js`; lịch của GitHub hay chạy trễ nên dòng `cron` hẹn nhiều lượt, lượt thừa tự bỏ qua). Bật/tắt nhắc cho từng người trong app: 🔔 → **Remind me about**.
 
 Cài đặt một lần:
 
@@ -126,10 +126,10 @@ GitHub tự tắt lịch chạy nếu repository công khai không có hoạt đ
 
 ## Cập nhật website
 
-GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 9 lên 10 (chạy trong thư mục `caulong`):
+GitHub Pages cho trình duyệt giữ file cũ tối đa 10 phút. Mỗi lần sửa file JS/CSS, hãy tăng số phiên bản của **tất cả** file trong `index.html` để người dùng không bị trộn file cũ với file mới. Ví dụ từ 10 lên 11 (chạy trong thư mục `caulong`):
 
 ```bash
-perl -pi -e 's/\?v=9"/?v=10"/g' index.html
+perl -pi -e 's/\?v=10"/?v=11"/g' index.html
 ```
 
 ## Lộ trình nâng cấp (gợi ý)
