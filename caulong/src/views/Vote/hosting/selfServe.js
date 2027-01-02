@@ -522,7 +522,7 @@ function renderHostManageForm(pid, p) {
       ? `<div style="margin-bottom:16px">
       <label class="field-label">Cost basis (tie)</label>
       <div style="font-size:11px;color:var(--hint);margin-bottom:6px">${tiedOptions.length} options are tied with ${maxTotal} people each. Pick which one the Payment split should be based on:</div>
-      <select id="hm-cost-basis" onchange="tempCostBasisOptionId=this.value||null;updateHostSaveButtonState()">
+      ${pickHtml(`<select id="hm-cost-basis" data-title="Cost basis" onchange="tempCostBasisOptionId=this.value||null;updateHostSaveButtonState()">
         <option value="">— Choose —</option>
         ${tiedOptions
           .map(
@@ -530,7 +530,7 @@ function renderHostManageForm(pid, p) {
               `<option value="${o.id}" ${tempCostBasisOptionId === o.id ? "selected" : ""}>${esc(o.label)} (${o.total})</option>`,
           )
           .join("")}
-      </select>
+      </select>`)}
     </div>`
       : "";
   // Union of everyone across the attending options — no-show is picked from
@@ -934,10 +934,10 @@ function renderHostCostLines() {
       const exemptSectionHtml = tempHostAttendees.length
         ? `<div style="flex:1 1 100%;width:100%;margin-top:8px">
         <div class="ns-chips" id="cost-exempt-chips-${c.id}" style="margin-bottom:6px">${exemptChipsHtml || '<span class="ns-trigger-placeholder" style="font-size:11.5px">No one exempt</span>'}</div>
-        <select style="font-size:12px;padding:4px 6px;width:auto;max-width:100%" onchange="if(this.value){addCostExemptMember('${c.id}', this.value); this.value='';}">
+        ${pickHtml(`<select aria-label="Exempt a member" onchange="if(this.value){addCostExemptMember('${c.id}', this.value); this.value='';}">
           <option value="">+ Exempt a member…</option>
           ${exemptOptionsHtml}
-        </select>
+        </select>`, "pick-sm")}
       </div>`
         : "";
       return `<div class="cost-line" data-cid="${c.id}" style="flex-wrap:wrap">

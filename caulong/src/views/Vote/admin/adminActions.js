@@ -166,15 +166,16 @@ function renderPollList() {
       </div>`;
       }
       const linkedSession = sessions.find((s) => s.pollId === pid);
-      const linkSelect = `<select onchange="linkPollToSession('${pid}', this.value)" style="font-size:11px;padding:3px 6px;width:auto;border-radius:20px" title="Link to a session so the Thanh toán tab on the public vote page can show its cost breakdown">
+      const linkSelect = pickHtml(`<select data-title="Choose a session" data-clear="Unlink" onchange="linkPollToSession('${pid}', this.value)" title="Link to a session so the Thanh toán tab on the public vote page can show its cost breakdown">
           <option value="">🔗 Link session…</option>
           ${sessions
-            .map(
-              (s) =>
-                `<option value="${s.id}" ${linkedSession && linkedSession.id === s.id ? "selected" : ""}>${esc(fmtDate(s.date))}${s.note ? " · " + esc(s.note) : ""}</option>`,
-            )
+            .map((s) => {
+              // "Saturday" is what main.js fills in for a session without a name.
+              const note = s.note && s.note !== "Saturday" ? esc(s.note) : "";
+              return `<option value="${s.id}" data-date="${s.date}" data-note="${note}" ${linkedSession && linkedSession.id === s.id ? "selected" : ""}>${esc(fmtDate(s.date))}${note ? " · " + note : ""}</option>`;
+            })
             .join("")}
-        </select>`;
+        </select>`);
       return `<div class="poll-item ${open ? "" : "closed"}">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
         <div style="flex:1;min-width:150px;cursor:pointer" onclick="togglePollExpand('${pid}')">
@@ -201,11 +202,11 @@ function renderPollList() {
       <div class="vp-action-group">
         <div class="vp-group-title">Voters</div>
         <div class="vp-group-buttons">
-          <button class="btn btn-ghost btn-sm mi-import-btn" onclick="openMessengerImport('${pid}')" title="Add voters from screenshots of a Messenger poll">${ICON_CHECK.replace("#fff", "currentColor")}<span>Import from Messenger</span></button>
-          <button class="btn btn-ghost btn-sm" onclick="renamePollVoter('${pid}')" title="Rename a specific voter's entry">${ICON_EDIT}<span>Rename Voter</span></button>
-          <button class="btn btn-ghost btn-sm" onclick="removePollVoterByName('${pid}')" title="Remove a specific voter's entry by name">${ICON_REMOVE}<span>Remove Voter</span></button>
+          <button class="btn btn-ghost btn-sm mi-import-btn" onclick="openMessengerImport('${pid}')" title="Add voters from screenshots of a Messenger poll">${ICON_CHECK.replace("#fff", "currentColor")}<span>Import</span></button>
+          <button class="btn btn-ghost btn-sm" onclick="renamePollVoter('${pid}')" title="Rename a specific voter's entry">${ICON_EDIT}<span>Rename</span></button>
+          <button class="btn btn-ghost btn-sm" onclick="removePollVoterByName('${pid}')" title="Remove a specific voter's entry by name">${ICON_REMOVE}<span>Remove</span></button>
           <button class="btn btn-ghost btn-sm" onclick="clearPollLog('${pid}')" title="Delete all Activity log entries for this vote">${ICON_CLEAR}<span>Clear Log</span></button>
-          <button class="btn btn-danger btn-sm vp-delete" onclick="deletePoll('${pid}')">${ICON_TRASH}<span>Delete Vote</span></button>
+          <button class="btn btn-danger btn-sm vp-delete" onclick="deletePoll('${pid}')" title="Delete this vote" aria-label="Delete this vote">${ICON_TRASH}</button>
         </div>
       </div>
       ${detail}

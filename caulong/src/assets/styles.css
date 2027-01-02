@@ -257,6 +257,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .session-item:hover{border-color:var(--border-s)}
 
 /* MONTH GROUP */
+.year-group{margin-bottom:20px}
+.year-header{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:6px 20px 6px 4px;border:none;border-radius:10px;background:none;color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+.year-title{display:block;font-family:'Manrope',sans-serif;font-size:22px;line-height:28px;font-weight:800}
+.year-total{flex-shrink:0;font-family:'Manrope',sans-serif;font-size:17px;font-weight:800}
 .month-group{margin-bottom:12px}
 .month-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);cursor:pointer;user-select:none;box-shadow:var(--shadow);transition:background .15s}
 .month-header:hover{background:var(--bg)}
@@ -537,10 +541,10 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 /* NEW SESSION FROM A MESSAGE */
 #ps-text{width:100%;font:inherit;font-size:15px;line-height:1.5;padding:10px 12px;border:1px solid var(--border);border-radius:var(--rs);background:var(--bg);color:var(--text);resize:vertical}
 #ps-preview .field-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
-.ps-person span{flex:1;min-width:0;overflow-wrap:anywhere}
-.ps-person select{width:42%;min-width:0;font-size:13px;padding:7px 8px}
+.ps-person>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.ps-person .pick{width:42%}
 .ps-person b{min-width:66px;text-align:right}
-.ps-person select.ps-missing{border-color:var(--coral)}
+.ps-person .pick.needed .pick-btn{border-color:var(--coral)}
 #ps-total{margin-top:12px;font-size:14px;font-weight:600}
 #ps-notes{margin-top:8px;font-size:13px;line-height:1.6;color:#C62828}
 [data-theme="dark"] #ps-notes{color:#FF8A80}
@@ -662,9 +666,7 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .le-controls{display:flex;align-items:center;gap:8px;min-width:0}
 .le-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:8px 8px 8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
 .le-name{flex:1 1 60px;min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.le-box .le-section select,.tm-field{height:38px;border:1px solid var(--border-s);border-radius:8px;background-color:var(--surface);color:var(--text);font-family:inherit;font-size:14px;font-weight:500}
-.le-box .le-section select{appearance:none;-webkit-appearance:none;width:auto;padding:0 34px 0 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378879E' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
-.le-box .le-section select.le-add{width:100%;height:42px}
+.tm-field{height:38px;border:1px solid var(--border-s);border-radius:8px;background-color:var(--surface);color:var(--text);font-family:inherit;font-size:14px;font-weight:500}
 .le-price-wrap{flex:1 1 170px}
 .le-box .le-row .le-price{flex:1;min-width:0;width:auto;height:38px;padding:0 12px;border:1px solid var(--border-s);border-radius:8px;background:var(--surface);text-align:right;font-size:14px}
 .le-remove{flex:none;width:34px;height:34px;border:none;border-radius:8px;background:none;color:var(--muted);font-size:14px;cursor:pointer}
@@ -686,17 +688,17 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 #le-end{width:112px!important}
 .tm-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;padding:0;border:none;background:none;color:var(--muted);cursor:pointer}
 .tm-btn:hover,.tm-btn:focus-visible{outline:none;background:var(--bg)}
-.tm-field:focus-within,.tm-field:has([aria-expanded=true]),.le-box .le-section select:focus-visible{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,158,117,.2)}
+.tm-field:focus-within,.tm-field:has([aria-expanded=true]),.pick-btn:focus-visible{outline:none;border-color:var(--green);box-shadow:0 0 0 3px rgba(29,158,117,.2)}
 .tm-menu{position:fixed;z-index:510;overflow-y:auto;overscroll-behavior:contain;padding:4px 0;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-family:'Inter',-apple-system,sans-serif;box-shadow:0 12px 32px rgba(15,23,42,.25);scrollbar-width:thin}
 .tm-item{display:block;position:relative;width:100%;min-height:38px;padding:8px 14px 8px 36px;border:none;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;white-space:nowrap;cursor:pointer}
 .tm-item:hover,.tm-item:focus{outline:none;background:var(--bg)}
-.tm-item[aria-selected=true]{font-weight:600;background:var(--bg)}
+.tm-item[aria-selected=true]{font-weight:600;background:var(--pk-green);color:#fff}
 .tm-item[aria-selected=true]::before{content:"✓";position:absolute;left:14px}
 .ns-empty{padding:14px 12px;text-align:center;font-size:12px;color:var(--hint)}
 
 /* ─── MANAGE YOUR VOTE — field label/input style (Name/Description reference) ─── */
 .hm-form label.field-label{font-size:14px;color:var(--text);font-weight:600;text-transform:none;letter-spacing:normal;margin-bottom:6px}
-.hm-form input[type=text],.hm-form input[type=number],.hm-form input[type=date],.hm-form select{border-radius:10px;padding:10px 12px;font-size:14px;border-color:var(--border);background:var(--surface);height:44px;box-sizing:border-box}
+.hm-form input[type=text],.hm-form input[type=number],.hm-form input[type=date]{border-radius:10px;padding:10px 12px;font-size:14px;border-color:var(--border);background:var(--surface);height:44px;box-sizing:border-box}
 .hm-form input::placeholder{color:var(--hint)}
 .hm-form .ns-trigger{background:var(--surface)}
 
@@ -808,7 +810,7 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 #tab-vote .btn-ghost:hover{background:var(--bg-fafaf8)}
 #tab-vote .btn-danger{background:var(--bg-fbedea);color:var(--fg-c24a2f);border:none;border-radius:10px;font-weight:600}
 #tab-vote .btn-danger:hover{background:var(--bg-f6ddd6)}
-#tab-vote .vp-group-buttons select{width:auto;border-radius:10px;border:1.5px solid var(--bd-e4e5e0);background:var(--surface);color:var(--fg-1c231e);font-weight:600}
+#tab-vote .vp-group-buttons .pick{max-width:min(100%,320px)}
 
 /* ═══════════════ ADMIN "EXPORT" TAB REDESIGN (navy, per Export Statement mock) ═══════════════
    Scoped to #tab-export only — other admin tabs keep their look. */
@@ -926,7 +928,8 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 /* Import from Messenger */
 #tab-vote .mi-import-btn{background:var(--bg-eef2ff);border-color:var(--bd-c7d2fe);color:var(--fg-4338ca)}
 #tab-vote .mi-import-btn:hover{background:var(--bg-e0e7ff)}
-#tab-vote .vp-delete{margin-left:auto}
+#tab-vote .vp-delete{margin-left:auto;align-self:stretch;justify-content:center;min-width:40px}
+#tab-vote .vp-delete svg{width:17px;height:17px}
 #modal-messenger-import,#modal-messenger-import button,#modal-messenger-import input,#modal-messenger-import select{font-family:'Inter',-apple-system,sans-serif}
 #modal-messenger-import [hidden]{display:none!important}
 #modal-messenger-import .modal{--mi:#4F46E5;max-width:672px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;color:var(--fg-0f172a)}
@@ -959,8 +962,8 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .mi-group{border:1px solid var(--bd-e2e8f0);border-radius:12px;overflow:hidden}
 .mi-group-hd,.mi-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--bd-f1f5f9)}
 .mi-group-hd{background:var(--bg-f8fafc);border-color:var(--bd-e2e8f0)}
-.mi-group-hd select{width:224px;flex-shrink:0;padding:9px 12px;border-color:var(--bd-e2e8f0);border-radius:12px;background:var(--surface);font-size:14px;font-weight:600}
-.mi-group-hd select.needed{border-color:var(--bd-fcd34d);background:var(--bg-fffbeb)}
+.mi-group-hd .pick{width:224px;flex-shrink:0}
+.mi-group-hd .pick.needed .pick-btn{border-color:var(--bd-fcd34d);background:var(--bg-fffbeb)}
 .mi-row.open{background:var(--bg-f5f7ff)}
 .mi-row-title{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .mi-raw{font-size:14px;font-weight:600;overflow-wrap:anywhere}
@@ -1011,7 +1014,7 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .mi-soft-btn{display:block;margin:10px auto 0;padding:7px 12px;border:none;border-radius:8px;background:var(--bg-eef2ff);color:var(--fg-4338ca);font-size:12px;font-weight:600;cursor:pointer}
 @media(max-width:600px){
   .mi-row,.mi-group-hd{flex-direction:column;align-items:stretch;gap:8px}
-  .mi-trigger,.mi-group-hd select{width:100%}
+  .mi-trigger,.mi-group-hd .pick{width:100%}
   .mi-browse,.mi-keys{display:none}
   #mi-search,#mi-new-name{font-size:16px}
 }
@@ -1032,10 +1035,10 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
 .lg-sub{font-size:12px;color:var(--lg-muted);margin-top:2px}
 .lg-strip{display:flex;flex-direction:column;gap:10px;padding:12px}
 .lg-add,.lg-filter{display:flex;gap:8px;align-items:center}
-.lg-strip input,.lg-strip select{height:38px;padding:0 12px;background:var(--lg-field);border:1px solid var(--lg-line);border-radius:8px;color:var(--lg-text);font-size:13px}
+.lg-strip input{height:38px;padding:0 12px;background:var(--lg-field);border:1px solid var(--lg-line);border-radius:8px;color:var(--lg-text);font-size:13px}
 .lg-strip input::placeholder{color:var(--lg-muted)}
 .lg-strip input{flex:1;min-width:0}
-.lg-strip select{flex:none;width:auto}
+.lg-strip .pick{flex:none}
 .lg-add-btn{height:38px;padding:0 16px;border:none;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
 .lg-add-btn:hover{opacity:.88}
 .lg-tabs{display:flex;padding:3px;background:var(--lg-field);border:1px solid var(--lg-line);border-radius:8px}
@@ -1077,7 +1080,7 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
   .lg-metrics>div:nth-child(n+2){border-top:1px solid var(--lg-line)}
   .lg-filter{flex-direction:column;align-items:stretch}
   .lg-tabs button{flex:1}
-  .lg-strip input,.lg-strip select{font-size:16px}
+  .lg-strip input{font-size:16px}
   .lg-filter input{flex:none}
   .lg-table thead{display:none}
   .lg-table,.lg-table tbody{display:block}
@@ -1092,6 +1095,60 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
   .lg-settle,.lg-cleared{flex:1}
   .lg-cleared{padding:9px 0}
 }
+
+/* ─── DROPDOWN (components/pickMenu.js) ───
+   A button in the form, and the sheet it opens. */
+:root{--pk-green:#0F6B4A;--pk-sheet:#FFFFFF;--pk-text:#14201B;--pk-soft:#4B5952;--pk-sub:#56645D;--pk-line:#C9D2CD;--pk-field:#EEF2F0}
+@media not print{:root[data-theme=dark]{--pk-green:#17805A;--pk-sheet:#131D33;--pk-text:#F1F5F9;--pk-soft:#CBD5E1;--pk-sub:#A3B1C6;--pk-line:#4A5B7A;--pk-field:#24324D}}
+.pick{display:inline-flex;min-width:0;max-width:100%}
+.pick select{display:none!important}
+.pick-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;min-height:38px;padding:0 10px 0 14px;border:1px solid var(--pk-line);border-radius:12px;background:var(--pk-sheet);color:var(--pk-text);font-family:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer}
+.pick-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-chev{flex:none;color:var(--pk-soft)}
+.pick.le-add{display:flex}
+.hm-form .pick:not(.pick-sm){display:flex}
+.pick-dialog{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:none;background:none;overflow:hidden;color:var(--pk-text);font-family:'Be Vietnam Pro',Roboto,-apple-system,sans-serif;font-size:16px;line-height:24px}
+.pick-dialog:not([open]){display:none}
+.pick-dialog::backdrop{background:rgba(12,22,17,.5)}
+.pick-dialog [hidden]{display:none!important}
+.pick-dialog button{font-family:inherit;color:inherit;cursor:pointer}
+.pick-sheet{display:flex;flex-direction:column;width:100%;max-height:85%;background:var(--pk-sheet);border-radius:24px 24px 0 0;overflow:hidden;animation:pickUp .18s ease-out}
+.pick-sheet.tall{height:min(85%,700px)}
+@keyframes pickUp{from{transform:translateY(40px);opacity:0}}
+.pick-grip{flex:none;width:36px;height:4px;margin:10px auto 4px;border-radius:2px;background:var(--pk-line)}
+.pick-hd{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 8px 0 20px}
+.pick-hd h2{margin:0;font-size:20px;line-height:28px;font-weight:600}
+.pick-clear{flex:none;height:48px;padding:0 12px;border:none;background:none;font-size:15px;font-weight:500}
+.pick-dialog .pick-clear{color:var(--pk-soft)}
+.pick-search{flex:none;display:flex;align-items:center;gap:10px;height:48px;margin:0 20px 8px;padding:0 14px;border-radius:12px;background:var(--pk-field);color:var(--pk-sub)}
+.pick-search svg{flex:none}
+.pick-search:focus-within{box-shadow:0 0 0 2px var(--pk-green)}
+.pick-search input{flex:1;min-width:0;height:44px;padding:0;border:none;background:none;color:var(--pk-text);font-family:inherit;font-size:16px}
+.pick-search input::placeholder{color:var(--pk-sub);opacity:1}
+.pick-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.pick-list h3{position:sticky;top:0;margin:0;padding:8px 20px 4px;background:var(--pk-sheet);font-size:14px;line-height:20px;font-weight:600;color:var(--pk-soft)}
+.pick-rows{display:flex;flex-direction:column;padding:0 12px}
+.pick-item{display:flex;align-items:center;gap:14px;flex:none;width:100%;min-height:56px;padding:0 12px 0 8px;border:none;border-radius:14px;background:none;font-size:16px;line-height:24px;font-weight:400;text-align:left}
+.pick-item.strong{font-weight:600}
+.pick-item>.pick-name:first-child{padding-left:4px}
+@media(hover:hover){.pick-item:hover{background:var(--pk-field)}}
+.pick-dialog .pick-item[aria-pressed=true]{background:var(--pk-green);color:#fff}
+.pick-dialog button:focus-visible{outline:2px solid var(--pk-green);outline-offset:-2px}
+.pick-dialog .pick-item[aria-pressed=true]:focus-visible{outline-color:#fff;outline-offset:-4px}
+.pick-date{flex:none;display:flex;flex-direction:column;align-items:center;width:40px}
+.pick-date b{font-size:18px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.pick-date small{font-size:12px;line-height:16px;font-weight:500;color:var(--pk-sub)}
+.pick-item[aria-pressed=true] small{color:#fff}
+.pick-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-item svg{flex:none}
+.pick-empty{padding:16px 20px;color:var(--pk-soft)}
+/* Bigger screens: a box in the middle */
+@media(min-width:640px){
+  .pick-dialog{align-items:center}
+  .pick-sheet{width:420px;border-radius:24px}
+  .pick-grip{visibility:hidden}
+}
+@media(prefers-reduced-motion:reduce){.pick-sheet{animation:none}}
 
 /* ═══════════════ PHONES ═══════════════
    Tuned on a Galaxy S22 Ultra (384px wide). Goals: at least 44px for anything
@@ -1164,12 +1221,14 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
   #modal-session .ms-stepper::before{content:attr(data-label);flex:0 0 100%;font-size:12px;color:var(--fg-6b7368)}
   #modal-session .ms-stepper-btn{width:44px;height:44px;font-size:18px}
 
+  .pick-btn{min-height:44px;font-size:15px}
+
   /* Court price & leaving early */
   .le-section{padding:14px 12px}
   .tm-btn{width:38px}
   .tm-input{width:60px!important;font-size:16px!important}
   #le-end{width:112px!important}
-  .tm-field,.le-box .le-section select,.le-box .le-row .le-price,.le-box .le-add-price{height:44px;font-size:15px}
+  .tm-field,.le-box .le-row .le-price,.le-box .le-add-price{height:44px;font-size:15px}
   .le-remove,.le-courts button{width:44px;height:44px}
   .le-courts,.le-slot,.le-title{font-size:15px}
   .tm-item{min-height:44px;font-size:16px}
@@ -1197,8 +1256,7 @@ label.field-label{font-size:11px;color:var(--muted);font-weight:500;display:bloc
   #tab-vote .poll-item .btn-green{flex:1 1 100%;min-height:46px;font-size:15px}
   #tab-vote .vp-group-buttons{display:grid;grid-template-columns:1fr 1fr}
   #tab-vote .vp-group-buttons>*{width:100%;min-width:0;margin:0}
-  #tab-vote .vp-group-buttons select,#tab-vote .mi-import-btn{grid-column:1/-1}
-  #tab-vote .vp-group-buttons select{padding:0 12px!important;font-size:14px!important;border-radius:10px!important}
+  #tab-vote .vp-group-buttons .pick,#tab-vote .mi-import-btn{max-width:none;grid-column:1/-1}
   #vote-create-btn{flex:1}
   .vp-option-del{margin:-10px -10px -10px 0}
 

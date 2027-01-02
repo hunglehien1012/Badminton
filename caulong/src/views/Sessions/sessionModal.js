@@ -4,6 +4,8 @@ const COST_PRESETS = [
   { name: "Tiền nước", emoji: "💧", amount: 20 },
   { name: "Tiền cầu", emoji: "🏸", amount: 0 },
 ];
+// Price of one shuttlecock (VND): a quantity of 4 on "Tiền cầu" means 100,000.
+const SHUTTLE_PRICE = 25000;
 
 // Google Maps link starts collapsed behind a "+ Add Google Maps link" toggle
 // (matches the redesigned modal) — expanded automatically when editing a
@@ -178,7 +180,7 @@ function renderCostLines() {
           oninput="tempCosts.find(x=>x.id==='${c.id}').name=this.value"
           maxlength="30">
         <input class="cost-qty-inp" type="text" placeholder="qty" title="Optional quantity, e.g. 2 courts, 5 shuttles — shown as (qty) in text export" value="${esc(c.qty || "")}"
-          oninput="tempCosts.find(x=>x.id==='${c.id}').qty=this.value"
+          oninput="syncCostQty('${c.id}',this)"
           maxlength="10">
         <div class="cost-input-wrap">
           <input type="number" class="cost-k" placeholder="0" value="${shortVal}" min="0" step="any"
@@ -207,6 +209,30 @@ function syncCostAmount(cid, el) {
     updateCostDisplay(el);
     renderLeftEarly();
   }
+}
+
+// Price of a shuttle quantity: "4", "4 quả". Null for anything else, such as
+// "1 ống" (a tube), whose price isn't known.
+function shuttleFee(qty) {
+  const m = /^(\d+)\s*(qua|trai|cau|shuttles?)?$/i.exec(stripDiacritics(qty).trim());
+  return m ? m[1] * SHUTTLE_PRICE : null;
+}
+// The quantity sets the shuttle fee; the amount can still be typed over after.
+function syncCostQty(cid, el) {
+  const cost = tempCosts.find((c) => c.id === cid);
+  if (!cost) return;
+  const before = shuttleFee(cost.qty);
+  cost.qty = el.value;
+  if (!isShuttleCost(cost.name)) return;
+  let fee = shuttleFee(cost.qty);
+  // No longer a shuttle count: clear the amount the old quantity had set.
+  if (fee === null && before !== null && cost.amount === before) fee = 0;
+  if (fee === null) return;
+  cost.amount = fee;
+  const line = el.closest(".cost-line");
+  // The field reads 1000 and up as full VND, so a million can't be shown in k.
+  line.querySelector(".cost-k").value = fee >= 1e6 ? fee : fee > 0 ? fee / 1000 : "";
+  line.querySelector(".cost-display").textContent = fee > 0 ? fmt(fee) : "";
 }
 
 function toggleCostMember(cid, mid) {
