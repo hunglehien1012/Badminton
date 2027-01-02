@@ -95,6 +95,13 @@ function matchMessengerName(raw, list, aliases) {
   if (aliased && list.some((m) => m.id === aliased)) return aliased;
   const exact = list.filter((m) => nameKey(m.name) === key);
   if (exact.length) return only(exact);
+  const nicknames = Object.entries(NICKNAMES).map(([k, v]) => [nameKey(k), nameKey(v)]);
+  const nicknamed = (test) =>
+    list.filter((m) =>
+      nicknames.some(([nick, name]) => name === nameKey(m.name) && test(nick)),
+    );
+  const exactNick = nicknamed((nick) => nick === key);
+  if (exactNick.length) return only(exactNick);
   const aliasIds = new Set(
     Object.keys(aliases)
       .filter((k) => isCloseKey(k, key))
@@ -102,6 +109,15 @@ function matchMessengerName(raw, list, aliases) {
   );
   const closeAlias = list.filter((m) => aliasIds.has(m.id));
   if (closeAlias.length) return only(closeAlias);
+  // A remembered full name with stray letters read from the photo next to it:
+  // "Vy Thang Kiến Tường".
+  const insideIds = new Set(
+    Object.keys(aliases)
+      .filter((k) => k.includes("_") && `_${key}_`.includes(`_${k}_`))
+      .map((k) => aliases[k]),
+  );
+  const insideAlias = list.filter((m) => insideIds.has(m.id));
+  if (insideAlias.length) return only(insideAlias);
   const close = list.filter((m) => isCloseKey(nameKey(m.name), key));
   if (close.length) return only(close);
   // "Nguyễn Văn Hào" on Facebook ↔ "Hào" in the app: every word of the
@@ -112,9 +128,20 @@ function matchMessengerName(raw, list, aliases) {
       .split("_")
       .every((w) => words.includes(w)),
   );
-  const size = (m) => nameKey(m.name).split("_").length;
-  const best = Math.max(0, ...inside.map(size));
-  return only(inside.filter((m) => size(m) === best));
+  // Nicknames must be read exactly: "Trường" is one letter away from "Tường".
+  const nickInside = nicknames.filter(([nick]) => `_${key}_`.includes(`_${nick}_`));
+  const size = (k) => k.split("_").length;
+  const found = [
+    ...inside.map((m) => ({ id: m.id, size: size(nameKey(m.name)) })),
+    ...nickInside.flatMap(([nick, name]) =>
+      list
+        .filter((m) => nameKey(m.name) === name)
+        .map((m) => ({ id: m.id, size: size(nick) })),
+    ),
+  ];
+  const best = Math.max(0, ...found.map((f) => f.size));
+  const ids = new Set(found.filter((f) => f.size === best).map((f) => f.id));
+  return ids.size === 1 ? [...ids][0] : "";
 }
 
 function cleanOcrLine(line) {
@@ -125,6 +152,8 @@ function cleanOcrLine(line) {
     .replace(/^[\s'’.\-]+|[\s'’.\-]+$/g, "");
 }
 
+// Below this, unmatched text is almost always shapes in a profile photo.
+const MI_MIN_CONFIDENCE = 50;
 function miMembers() {
   return members.filter((m) => !m.pending);
 }
@@ -141,6 +170,44 @@ function matchMessengerOption(label) {
 // Unlike nameKey, keeps "+" so "+1" and "1" stay different options.
 function optionKey(label) {
   return stripDiacritics(label).toLowerCase().replace(/\s+/g, " ").trim();
+}
+// Drops everything read from the profile photos. Names all start at the same x,
+// so that column is found first, then any word left of it is thrown away. The
+// title sits above the photos and is kept whole.
+function dropAvatarText(lines, imageWidth) {
+  const near = imageWidth * 0.015;
+  const isTitle = (line) => MI_TITLE_RE.test(line.text.trim());
+  const rows = lines.filter((line) => !isTitle(line));
+  const starts = rows
+    .flatMap((line) => line.words.filter((w) => w.confidence >= 70))
+    .map((w) => w.bbox.x0)
+    .sort((a, b) => a - b);
+  // The x shared by the most lines; the leftmost one when tied.
+  let column = null;
+  let most = 1; // a single line can't show where the column is
+  starts.forEach((x) => {
+    const count = rows.filter((line) =>
+      line.words.some(
+        (w) => w.confidence >= 70 && w.bbox.x0 >= x && w.bbox.x0 <= x + near,
+      ),
+    ).length;
+    if (count > most) {
+      most = count;
+      column = x;
+    }
+  });
+  if (column === null) return lines;
+  return lines.flatMap((line) => {
+    if (isTitle(line)) return [line];
+    const words = line.words.filter((w) => w.bbox.x0 >= column - near);
+    if (!words.length) return [];
+    return [
+      {
+        text: words.map((w) => w.text).join(" "),
+        confidence: words.reduce((sum, w) => sum + w.confidence, 0) / words.length,
+      },
+    ];
+  });
 }
 // Adds the lines ({text, confidence}) of ONE screenshot. Screenshots of the same option (a long
 // list captured in parts) are merged into one group.
@@ -174,12 +241,10 @@ function addMiImage(lines) {
     const raw = cleanOcrLine(line.text);
     const key = nameKey(raw);
     if (key.replace(/_/g, "").length < 2 || seen.has(key)) return;
+    const memberId = matchMessengerName(raw, miMembers(), aliases);
+    if (!memberId && line.confidence < MI_MIN_CONFIDENCE) return;
     seen.add(key);
-    group.rows.push({
-      raw,
-      confidence: line.confidence,
-      memberId: matchMessengerName(raw, miMembers(), aliases),
-    });
+    group.rows.push({ raw, confidence: line.confidence, memberId });
   });
 }
 
@@ -221,7 +286,7 @@ async function readMessengerImages(fileList) {
       const canvas = await prepareImageForOcr(files[i]);
       const { data } = await worker.recognize(canvas);
       if (run !== miRun) return;
-      addMiImage(data.lines);
+      addMiImage(dropAvatarText(data.lines, canvas.width));
     }
     if (miGroups.some((g) => g.rows.length)) say("");
     else say("No names found. Try a clearer screenshot.", "warn");
